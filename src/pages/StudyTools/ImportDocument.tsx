@@ -1,0 +1,463 @@
+import { useMemo, useRef, useState } from 'react'
+import Button from '../../components/common/Button'
+import Card from '../../components/common/Card'
+import { useAuth } from '../../hooks/useAuth'
+import { aiAvailable, aiCards, aiNotes, aiQuestions } from '../../services/aiService'
+import {
+  cardService,
+  deckService,
+  newCardFields,
+  noteService,
+  questionService,
+} from '../../services/studyService'
+import { subjectService } from '../../services/subjectService'
+import { makeFlashcardSet, type GeneratedCard } from '../../utils/generate'
+import { makeTables } from '../../utils/noteTable'
+import { makeRuleQuestions, type QuestionDraft } from '../../utils/ruleQuestions'
+import { makeSummary } from '../../utils/noteTools'
+import { MIN_QUIZ_CARDS } from '../../utils/quiz'
+import { ACCEPTED, readDocument, type ReadResult } from '../../utils/readDocument'
+import { checkLearningMaterial } from '../../utils/relevance'
+import { cleanBullets, readMinutes, splitIntoTopics, toTopicMarkdown } from '../../utils/topics'
+
+interface Props {
+  /** Switches the Study Tools tab (used by the buttons after a deck is created). */
+  onOpen: (tab: 'flashcards' | 'quizzes' | 'notes', deckId: string) => void
+}
+
+/** Human-readable name for how the text was read. */
+const METHOD_LABEL: Record<ReadResult['method'], string> = {
+  text: 'a text file',
+  docx: 'a Word document',
+  pdf: 'a PDF',
+  ocr: 'a picture or scan (read with OCR)',
+}
+
+/**
+ * Import tab: choose a document or a photo of notes (printed or handwritten), check that it looks like
+ * study material, then turn it into a flashcard deck, a quiz and a note. Files that don't look like
+ * learning material are rejected with the reasons. Everything happens in the browser; nothing is
+ * uploaded. This is rule-based, not AI, so the student reviews the text and the cards.
+ */
+export default function ImportDocument({ onOpen }: Props) {
+  const { user } = useAuth()
+  const userId = user!.id
+  const subjects = subjectService.list(userId)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState({ message: '', fraction: 0 })
+  const [error, setError] = useState('')
+  const [file, setFile] = useState<{ name: string; read: ReadResult } | null>(null)
+  const [text, setText] = useState('') // the extracted text; the student can correct it
+  const [override, setOverride] = useState(false) // "use it anyway" after a rejection
+  const [skipped, setSkipped] = useState<Set<string>>(new Set()) // fronts of cards that were unticked
+  const [deckName, setDeckName] = useState('')
+  const [subjectId, setSubjectId] = useState('')
+  const [saveNote, setSaveNote] = useState(true)
+  const [createdDeckId, setCreatedDeckId] = useState('')
+  // Result of "Generate with AI" (null = not used; the rule-based drafts are shown instead).
+  const [ai, setAi] = useState<{
+    cards: GeneratedCard[]
+    questions: QuestionDraft[]
+    notes: string
+  } | null>(null)
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiNote, setAiNote] = useState('') // what happened with the AI (shown under the button)
+  const [skippedQ, setSkippedQ] = useState<Set<string>>(new Set()) // prompts of unticked questions
+
+  // The checks and the card drafts are recomputed whenever the text is edited.
+  const verdict = useMemo(
+    () => (file ? checkLearningMaterial(text, file.read.confidence) : null),
+    [file, text],
+  )
+  const accepted = !!verdict && (verdict.ok || override)
+  const ruleDrafts = useMemo(() => (accepted ? makeFlashcardSet(text) : []), [accepted, text])
+  const drafts = ai?.cards.length ? ai.cards : ruleDrafts
+  // Quiz questions: written by AI when it was used, otherwise built by the rule-based writer.
+  const ruleQuestions = useMemo(
+    () => (accepted ? makeRuleQuestions(text, deckName.trim() || file?.name || 'Notes') : []),
+    [accepted, text, deckName, file],
+  )
+  const questions = ai?.questions.length ? ai.questions : ruleQuestions
+  const keptQuestions = questions.filter((q) => !skippedQ.has(q.prompt))
+  // The topics the text will be divided into when it is saved as a note.
+  const topics = useMemo(
+    () => (accepted ? splitIntoTopics(text, deckName.trim() || file?.name || 'Notes') : []),
+    [accepted, text, deckName, file],
+  )
+  const kept = drafts.filter((d) => !skipped.has(d.front))
+  const quizReady =
+    keptQuestions.length > 0 ||
+    new Set(kept.map((d) => d.back.trim().toLowerCase())).size >= MIN_QUIZ_CARDS
+
+  /** Asks the AI for questions, flashcards and structured notes. Each part falls back to the rules if it fails. */
+  const generateWithAi = async () => {
+    setAiBusy(true)
+    setAiNote('')
+    const title = deckName.trim() || file?.name || 'Notes'
+    const [q, c, n] = await Promise.allSettled([
+      aiQuestions(title, text, 12),
+      aiCards(title, text, 16),
+      aiNotes(title, text),
+    ])
+    const failed = [q, c, n].find((r) => r.status === 'rejected') as
+      PromiseRejectedResult | undefined
+    setAi({
+      questions: q.status === 'fulfilled' ? q.value : [],
+      cards:
+        c.status === 'fulfilled'
+          ? c.value.map((x) => ({ front: x.front, back: x.back, kind: 'term' as const }))
+          : [],
+      notes: n.status === 'fulfilled' ? n.value : '',
+    })
+    setSkipped(new Set())
+    setSkippedQ(new Set())
+    setAiNote(
+      failed
+        ? `Part of the AI request failed (${failed.reason?.message ?? 'unknown error'}). Those parts use the rule-based tools instead.`
+        : 'Written by AI. Read them through and untick anything wrong.',
+    )
+    setAiBusy(false)
+  }
+
+  /** Reads the chosen file (OCR for pictures) and shows its text for review. */
+  const handleFile = async (chosen: File) => {
+    setBusy(true)
+    setError('')
+    setFile(null)
+    setOverride(false)
+    setSkipped(new Set())
+    setCreatedDeckId('')
+    setAi(null)
+    setAiNote('')
+    setSkippedQ(new Set())
+    try {
+      const read = await readDocument(chosen, (message, fraction) =>
+        setProgress({ message, fraction }),
+      )
+      setFile({ name: chosen.name, read })
+      setText(
+        cleanBullets(read.text)
+          .replace(/\r/g, '')
+          .replace(/[ \t]+\n/g, '\n')
+          .trim(),
+      )
+      setDeckName(chosen.name.replace(/\.[^.]+$/, ''))
+    } catch (e) {
+      setError((e as Error).message || 'Could not read that file.')
+    } finally {
+      setBusy(false)
+      if (fileRef.current) fileRef.current.value = '' // allow choosing the same file again
+    }
+  }
+
+  /** Creates the deck from the ticked cards, plus a note if chosen. */
+  const createDeck = () => {
+    if (!deckName.trim()) return setError('Give the deck a name.')
+    if (kept.length === 0) return setError('Tick at least one card to keep.')
+    try {
+      const deck = deckService.add(userId, {
+        name: deckName.trim(),
+        subjectId,
+        createdAt: new Date().toISOString(),
+      })
+      kept.forEach((c) =>
+        cardService.add(userId, {
+          deckId: deck.id,
+          front: c.front,
+          back: c.back,
+          ...newCardFields(),
+        }),
+      )
+      let noteId = ''
+      if (saveNote) {
+        // AI notes already have headings, bullets, tables and diagrams. Rule-based notes are divided into
+        // topics ("## Topic" headings), with the tables found in the text added at the end.
+        let body = ai?.notes
+        if (!body) {
+          const keyPoints = `## Key points\n${makeSummary(text, 6)}`
+          const tables = makeTables(text)
+          body =
+            `${keyPoints}\n\n${toTopicMarkdown(text, deckName.trim() || 'Notes')}` +
+            (tables.length ? `\n\n## Tables\n${tables.join('\n\n')}` : '')
+        }
+        noteId = noteService.add(userId, {
+          title: deckName.trim(),
+          subjectId,
+          body,
+          createdAt: new Date().toISOString(),
+        }).id
+      }
+      // The question bank: complete questions with four choices, kept apart from the flashcards.
+      keptQuestions.forEach((q) =>
+        questionService.add(userId, {
+          ...q,
+          subjectId,
+          deckId: deck.id,
+          noteId,
+          createdAt: new Date().toISOString(),
+        }),
+      )
+      setCreatedDeckId(deck.id)
+      setError('')
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  const wordCount = text.split(/\s+/).filter(Boolean).length
+
+  return (
+    <div className="grid">
+      <Card title="Import a document or notes">
+        <p className="small muted">
+          Choose a .txt, .md, .docx or .pdf file, or a <strong>photo or scan of notes</strong>{' '}
+          (printed or handwritten). StudySentro reads the text, checks that it looks like study
+          material, then makes flashcards, quiz questions and a note. Reading the file happens in
+          your browser. You can then write the questions, cards and notes with AI (needs the cloud
+          connection), or use the built-in rule-based tools, which are not AI. Handwriting is read
+          less accurately than print, so check the text and cards before keeping them.
+        </p>
+        <input
+          ref={fileRef}
+          type="file"
+          accept={ACCEPTED}
+          hidden
+          onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
+        />
+        <Button variant="accent" disabled={busy} onClick={() => fileRef.current?.click()}>
+          {busy ? 'Reading…' : 'Choose file or photo'}
+        </Button>
+        {busy && (
+          <div style={{ marginTop: 12 }} role="status">
+            <progress value={progress.fraction} max={1} style={{ width: '100%' }} />
+            <div className="small muted">{progress.message}</div>
+          </div>
+        )}
+        {error && (
+          <p className="err small" role="alert">
+            {error}
+          </p>
+        )}
+      </Card>
+
+      {file && verdict && !createdDeckId && (
+        <Card title={`Text found in ${file.name}`}>
+          <p className="small muted">
+            Read from {METHOD_LABEL[file.read.method]} · {wordCount} words
+            {file.read.confidence !== undefined &&
+              ` · OCR confidence ${Math.round(file.read.confidence)}%`}
+          </p>
+          {file.read.method === 'ocr' && (
+            <p className="small">
+              Look for misread words (especially in handwriting) and fix them below. The cards and
+              the check update as you edit.
+            </p>
+          )}
+          <textarea
+            className="input"
+            rows={10}
+            aria-label="Extracted text"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </Card>
+      )}
+
+      {file && verdict && !verdict.ok && !override && !createdDeckId && (
+        <Card title="Document rejected">
+          <p role="alert">
+            <strong>{file.name}</strong> doesn't look like study material, so no cards were made.
+          </p>
+          <ul>
+            {verdict.reasons.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+          <p className="small muted">
+            The check counts study-style wording, definitions and headings. It can be wrong, so if
+            this is real study material you can correct the text above or use it anyway.
+          </p>
+          <Button size="sm" onClick={() => setOverride(true)}>
+            It is study material — use it anyway
+          </Button>
+        </Card>
+      )}
+
+      {accepted && !createdDeckId && (
+        <Card title={verdict?.ok ? 'Looks like study material' : 'Using it anyway'}>
+          <p className="small muted">
+            {drafts.length} cards suggested ({kept.length} ticked). Untick any you don't want.
+          </p>
+          <div className="row two">
+            <label className="field">
+              <span>Deck name</span>
+              <input
+                className="input"
+                value={deckName}
+                onChange={(e) => setDeckName(e.target.value)}
+              />
+            </label>
+            <label className="field">
+              <span>Subject (optional)</span>
+              <select
+                className="input"
+                value={subjectId}
+                onChange={(e) => setSubjectId(e.target.value)}
+              >
+                <option value="">No subject</option>
+                {subjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="card-soft" style={{ margin: '12px 0' }}>
+            <div className="row" style={{ alignItems: 'center' }}>
+              <Button variant="accent" disabled={!aiAvailable || aiBusy} onClick={generateWithAi}>
+                {aiBusy ? 'AI is writing…' : ai ? 'Write again with AI' : 'Generate with AI'}
+              </Button>
+              <span className="small muted" style={{ flex: 1 }}>
+                {aiAvailable
+                  ? 'Proper questions with four plausible choices, flashcards and notes with tables and diagrams.'
+                  : 'AI is off: the app is not connected to the cloud. The rule-based tools are used.'}
+              </span>
+            </div>
+            {aiNote && (
+              <p className="small" role="status">
+                {aiNote}
+              </p>
+            )}
+          </div>
+          {topics.length > 0 && !ai?.notes && (
+            <>
+              <h3>
+                Topics found ({topics.length}){' '}
+                <span className="small muted">· {readMinutes(wordCount)} min read in total</span>
+              </h3>
+              <ol className="small">
+                {topics.map((t) => (
+                  <li key={t.id}>
+                    <strong>{t.title}</strong>{' '}
+                    <span className="muted">
+                      · {t.words} words{t.auto ? ' · named from its main words' : ''}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              <p className="small muted">
+                The note is saved divided like this. Headings in your file (like “# Title”, “1.
+                Title” or CAPITAL LETTERS) start a new topic; text without headings is split into
+                parts of about 170 words.
+              </p>
+            </>
+          )}
+          <h3>
+            Quiz questions ({keptQuestions.length}){' '}
+            <span className="tag">{ai?.questions.length ? 'AI' : 'rule-based'}</span>
+          </h3>
+          {questions.length === 0 && (
+            <p className="small muted">
+              No clear questions could be made by the rules from this text (it needs several “Term:
+              definition” lines). Use “Generate with AI” for proper questions.
+            </p>
+          )}
+          {questions.map((q) => (
+            <label
+              className="list-item"
+              key={q.prompt}
+              style={{ cursor: 'pointer', alignItems: 'flex-start' }}
+            >
+              <input
+                type="checkbox"
+                checked={!skippedQ.has(q.prompt)}
+                onChange={(e) => {
+                  const next = new Set(skippedQ)
+                  if (e.target.checked) next.delete(q.prompt)
+                  else next.add(q.prompt)
+                  setSkippedQ(next)
+                }}
+              />
+              <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                <strong>{q.prompt}</strong>
+                <ol type="A" className="small" style={{ margin: '4px 0' }}>
+                  {q.options.map((o) => (
+                    <li key={o} className={o === q.answer ? 'ok-text' : undefined}>
+                      {o}
+                      {o === q.answer ? ' ✓' : ''}
+                    </li>
+                  ))}
+                </ol>
+                {q.explanation && <div className="small muted">{q.explanation}</div>}
+              </div>
+            </label>
+          ))}
+          <h3>Flashcards ({kept.length})</h3>
+          {drafts.length === 0 && (
+            <p className="err small">No usable cards could be made from this text.</p>
+          )}
+          {drafts.map((d) => (
+            <label className="list-item" key={d.front} style={{ cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={!skipped.has(d.front)}
+                onChange={(e) => {
+                  const next = new Set(skipped)
+                  if (e.target.checked) next.delete(d.front)
+                  else next.add(d.front)
+                  setSkipped(next)
+                }}
+              />
+              <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                <strong>{d.front}</strong>
+                <div className="small muted">{d.back}</div>
+              </div>
+            </label>
+          ))}
+          <label className="small" style={{ display: 'block', margin: '12px 0' }}>
+            <input
+              type="checkbox"
+              checked={saveNote}
+              onChange={(e) => setSaveNote(e.target.checked)}
+            />{' '}
+            Also save a note (
+            {ai?.notes
+              ? 'written by AI, with tables and diagrams'
+              : 'key points, the text divided into topics, and any tables found'}
+            )
+          </label>
+          {!quizReady && (
+            <p className="small muted">
+              A quiz needs at least {MIN_QUIZ_CARDS} questions or cards with different answers.
+            </p>
+          )}
+          <Button variant="primary" disabled={kept.length === 0} onClick={createDeck}>
+            Create deck, questions and note ({kept.length} cards, {keptQuestions.length} questions)
+          </Button>
+        </Card>
+      )}
+
+      {createdDeckId && (
+        <Card title="Saved">
+          <p>Your deck is ready{saveNote ? ' and the note is saved' : ''}. What next?</p>
+          <div className="row">
+            <Button variant="primary" onClick={() => onOpen('flashcards', createdDeckId)}>
+              Study flashcards
+            </Button>
+            <Button
+              variant="accent"
+              disabled={!quizReady}
+              onClick={() => onOpen('quizzes', createdDeckId)}
+            >
+              Take a quiz
+            </Button>
+            {saveNote && <Button onClick={() => onOpen('notes', createdDeckId)}>View notes</Button>}
+          </div>
+        </Card>
+      )}
+    </div>
+  )
+}

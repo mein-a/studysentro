@@ -1,0 +1,54 @@
+/* ===== Design tokens: brand colours and light/dark theme variables ===== */
+:root {
+  --font-ui: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-read: 'Bitter Variable', Georgia, 'Times New Roman', serif;
+  --mark: rgba(242, 154, 56, 0.42);
+  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --azure: #1685b8;
+  --orange: #f29a38;
+  --white: #ffffff;
+  --dark: #202a35;
+  --bg: #f4f7fa;
+  --surface: #fff;
+  --surface-2: #eef2f6;
+  --text: #202a35;
+  --muted: #5d6b7a;
+  --line: #dde4ec;
+  --primary: #1685b8;
+  --primary-text: #0f6a94;
+  --accent: #f29a38;
+  --accent-text: #8a4b00;
+  --on-accent: #202a35;
+  --danger: #c8372d;
+  --ok: #1c8a5a;
+  --pub-bg: #ffffff;
+  --pub-alt: #f5f8fb;
+  --hl1: #d9770a;
+  --hl2: #0f6a94;
+  --radius: 12px;
+  --shadow: 0 1px 2px rgba(32, 42, 53, 0.06), 0 4px 16px rgba(32, 42, 53, 0.06);
+  --sidebar: #ffffff;
+  --sidebar-text: #3a4756;
+  --side-hover: rgba(32, 42, 53, 0.07);
+}
+[data-theme='dark'] {
+  --bg: #0a0c0f;
+  --surface: #14181d;
+  --surface-2: #1e242b;
+  --text: #eef3f8;
+  --muted: #a3b1c0;
+  --line: #2a323b;
+  --primary: #3aa5d6;
+  --primary-text: #6cc0e8;
+  --accent-text: #f29a38;
+  --danger: #ff7a6e;
+  --ok: #4cc794;
+  --pub-bg: #000000;
+  --pub-alt: #0d1014;
+  --hl1: #f29a38;
+  --hl2: #4cb5e6;
+  --sidebar: #000000;
+  --sidebar-text: #c9d4df;
+  --side-hover: rgba(255, 255, 255, 0.08);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}

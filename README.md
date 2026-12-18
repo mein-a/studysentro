@@ -1,0 +1,112 @@
+# StudySentro 1.0 alpha
+
+A study web app: plan your study, import your own material, and turn it into flashcards, quiz
+questions and notes. It tracks what you remember and plans what to study next.
+
+## What is in the alpha
+
+| Area | What it does |
+|---|---|
+| **Dashboard, Library, Study Planner** | Subjects, resources, tasks, a calendar with Google/Microsoft `.ics` import, light and dark theme |
+| **Import document** | `.txt`, `.md`, `.docx`, `.pdf` and photos of handwriting (OCR). Rejects material that is not about learning (you can override it) |
+| **Study Session** (Study Tools tab) | Focused sessions with Focus Lock, flashcards (decks and Smart review), notes, practice quizzes |
+| **Question bank** | Complete multiple-choice questions (four same-type choices and an explanation), separate from flashcards. Written by AI or, as a fallback, by a rule-based writer |
+| **Notes** | Headings, bullets, formulas, `[table]`, `[diagram]` (simple arrows) and `[mermaid]` blocks, highlights and annotations |
+| **Progress** | Retention score, today's adaptive study plan, study method audit |
+| **Smart Recall Engine** | SM-2-style scheduling with four ratings and a forgetting-curve estimate |
+| **Loading screen** | The carabao mascot runs in place (`components/common/RunningMascot.tsx`; replace `src/assets/images/mascot-run.png` to change it) |
+| **Interleaving** | Switch in quiz sessions; Smart review mixes decks |
+
+AI and the rule-based tools are labelled apart. Rule-based tools are not AI. The retention score,
+plan and audit are estimates from your activity inside the app, not exam predictions.
+
+### Notes syntax
+
+```
+[table]
+Unit | Bits | Example
+Byte | 8 | one character
+[/table]
+
+[diagram]
+Input -> Process -> Output
+[/diagram]
+
+[mermaid]
+flowchart TD
+  A[Start] --> B{Question?}
+[/mermaid]
+```
+
+## Run it locally
+
+```bash
+npm install        # also copies the OCR files into public/ocr
+npm run dev        # http://localhost:5173
+```
+
+Other scripts: `npm run build`, `npm run preview`, `npm run lint`, `npm run typecheck`, `npm run format`.
+Needs Node 20 or newer.
+
+With no environment values set, the app runs in **local mode**: accounts and data stay in this
+browser (localStorage). Clear the browser data and they are gone.
+
+## Deploy to Vercel
+
+1. Push the project to GitHub (`.env`, `node_modules`, `dist` and `public/ocr` are ignored).
+2. In Vercel choose **Add New → Project**, import the repository. `vercel.json` already sets the
+   Vite framework, `npm run build` and the `dist` output.
+3. Optional, for cloud accounts and AI: under **Settings → Environment Variables** add
+   `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`), then redeploy.
+   Without them the deployed site runs in local mode.
+
+The app uses hash URLs (`/#/app/...`), so refreshing a page never needs a server rewrite. The OCR
+files are generated during `npm install` on Vercel, so they are not stored in the repository.
+
+## Cloud (optional, Supabase)
+
+- `supabase/migrations/0001_init.sql`: tables with row-level security (each user sees only their rows).
+- `supabase/functions/study-ai`: Edge Function that writes questions, cards and notes with AI. Set
+  ONE of these secrets in Supabase (Edge Functions → Secrets):
+  - `GEMINI_API_KEY`: Google Gemini, which has a free tier (key from aistudio.google.com). Optional
+    `GEMINI_MODEL` (default `gemini-3.5-flash-lite`); pick a model that is free for your account.
+  - `ANTHROPIC_API_KEY`: Claude (paid; needs API credit). Optional `ANTHROPIC_MODEL`.
+  If both are set, Gemini is used. Each user is limited to 80 AI calls per day by the app; free
+  plans also have their own limits. "Generate with AI" makes 3 calls.
+- Pages read and write a local copy; `services/sync.ts` sends changes in the background and
+  retries when you are back online. Settings → Cloud sync shows the state.
+- The publishable (anon) key is public by design. Never put the Anthropic key or a service-role
+  key in `.env` or in the front end.
+- If email confirmation is on in Supabase, new accounts must confirm by email before signing in.
+
+## Project layout
+
+```
+src/
+  pages/        one folder per screen (Dashboard, Library, Planner, StudyTools, Notes, Focus, Progress, Settings, auth)
+  components/   shared UI (common, layout, feedback)
+  services/     data access (localStorage store, Supabase client, sync, AI client)
+  utils/        rules and engines: recall, retention, scheduler, audit, quiz, generate, topics ...
+  types/        TypeScript types
+  styles/       variables (themes), base, components
+supabase/       migration and Edge Function
+scripts/        copy-ocr-assets.mjs
+```
+
+## Known limits (alpha)
+
+- A web page cannot stop you from switching apps or closing the tab. Focus Lock detects and
+  records interruptions; it cannot block them.
+- OCR of handwriting is less accurate than print. Check the text before keeping it.
+- The main bundle is about 190 kB gzipped. The PDF reader, OCR and Mermaid load only when used.
+- Features that need AI do nothing until an AI key (Gemini or Claude) is set.
+
+## Topic path and teach-back (new)
+- Notes show a Duolingo-style path: one node per topic, a progress bar and XP (`components/common/TopicPath.tsx`, `utils/topicProgress.ts`). Progress is kept in this browser only.
+- In a notes focus session each topic ends with an optional teach-back (word-match check, not AI) and a Finish topic button (+10 XP, +5 bonus).
+- Untitled text is named by defined term, repeated two-word phrase, then keywords (`utils/topics.ts`).
+
+## Setup notes for the latest changes
+- Run `supabase/migrations/0002_topic_progress.sql` in the Supabase SQL editor (already applied to the project used during development).
+- Redeploy the `study-ai` Edge Function from `supabase/functions/study-ai/index.ts`; it now has a `grade` task for AI-graded Teach-Back.
+- Study entry points are merged: the header's "Study Session" opens one page with "Study" and "Import document" tabs.
