@@ -1275,12 +1275,6 @@ textarea {
 }
 
 /* ---- Tutorial and announcement ---- */
-.tour-items {
-  margin: 8px 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 6px;
-}
 .tour-dots {
   display: flex;
   gap: 6px;
@@ -1301,9 +1295,6 @@ textarea {
   width: 20px;
   border-radius: 6px;
 }
-.modal:has(.tour-items) {
-  width: min(560px, 100%);
-}
 .announce {
   margin: 0 0 12px;
   padding: 10px 14px;
@@ -1314,4 +1305,37 @@ textarea {
 .announce ul {
   margin: 8px 0 0;
   padding-left: 18px;
+}
+.tour-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+}
+.tour-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+}
+.tour-spot {
+  position: fixed;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 9999px rgba(0, 0, 0, 0.6),
+    0 0 0 3px var(--accent, #f29a38);
+  transition: all 0.25s ease;
+  pointer-events: none;
+}
+.tour-card {
+  position: fixed;
+  width: min(380px, calc(100vw - 24px));
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-spot {
+    transition: none;
+  }
 }

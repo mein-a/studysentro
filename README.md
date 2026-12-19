@@ -112,5 +112,5 @@ scripts/        copy-ocr-assets.mjs
 - Study entry points are merged: the header's "Study Session" opens one page with "Study" and "Import document" tabs.
 
 ## Tutorial and announcements
-- First login opens a step-by-step tutorial (`src/data/tourSteps.ts`). Replay it with the `?` button in the header or Settings › Tutorial.
+- First login opens a pointing tutorial: it highlights real buttons and sections and explains each one (`src/data/tourSteps.ts`, `src/components/common/Tour.tsx`). Replay it with the `?` button in the header or Settings › Tutorial.
 - Announcements (`src/data/announcements.ts`) show once per user as a bar under the header. Add an entry with a new `id` to announce an update.
