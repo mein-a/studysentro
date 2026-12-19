@@ -224,7 +224,7 @@ export default function Dashboard() {
           </p>
         </Card>
         {/* Pending tasks: tick the box to complete one */}
-        <Card title="Tasks pending" action={<Link to="/app/planner">Open planner</Link>}>
+        <Card title="Tasks pending" action={<Link to="/app/plan">Open planner</Link>}>
           {pending.length ? (
             pending.slice(0, 6).map((t) => (
               <div key={t.id} className="list-item">

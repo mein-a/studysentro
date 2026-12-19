@@ -12,10 +12,9 @@ import Library from './pages/Library/Library'
 import Pet from './pages/Pet/Pet'
 import { FEATURES } from './data/features'
 import StudyTools from './pages/StudyTools/StudyTools'
-import Planner from './pages/Planner/Planner'
+import PlanAndProgress from './pages/Plan/PlanAndProgress'
 import Settings from './pages/Settings/Settings'
 import FocusSession from './pages/Focus/FocusSession'
-import Progress from './pages/Progress/Progress'
 import NotePage from './pages/Notes/NotePage'
 
 /**
@@ -42,8 +41,9 @@ export default function App() {
             {FEATURES.pet && <Route path="pet" element={<Pet />} />}
             <Route path="study-tools" element={<StudyTools />} />
             <Route path="notes/:id" element={<NotePage />} />
-            <Route path="progress" element={<Progress />} />
-            <Route path="planner" element={<Planner />} />
+            <Route path="progress" element={<Navigate to="/app/plan?tab=progress" replace />} />
+            <Route path="plan" element={<PlanAndProgress />} />
+            <Route path="planner" element={<Navigate to="/app/plan" replace />} />
             <Route path="settings" element={<Settings />} />
           </Route>
           {/* Focus Lock workspace: full screen, no sidebar or header */}

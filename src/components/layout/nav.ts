@@ -7,8 +7,6 @@ import settings from '../../assets/icons/settings.svg'
 export const SIDE_NAV = [
   { to: '/app', label: 'Dashboard', icon: dashboard, end: true },
   { to: '/app/library', label: 'My Library', icon: library },
-  // Retention score, today's plan and the study method audit.
-  { to: '/app/progress', label: 'Progress', icon: dashboard },
   // The study pet: feed it with study XP, clean it, play a game.
   ...(FEATURES.pet ? [{ to: '/app/pet', label: 'Pet', icon: tools }] : []),
 ]
@@ -16,7 +14,8 @@ export const SIDE_NAV = [
 export const BOTTOM_NAV = [{ to: '/app/settings', label: 'Settings', icon: settings }]
 // Shortcut links shown in the header.
 export const TOP_NAV = [
-  { to: '/app/planner', label: 'Study Planner' },
+  // Calendar, tasks, retention score, today's plan and the study method audit.
+  { to: '/app/plan', label: 'Plan & Progress' },
   { to: '/app/study-tools', label: 'Study Session' },
 ]
 // All links together (used for route lookups).

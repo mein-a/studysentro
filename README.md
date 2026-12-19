@@ -7,7 +7,7 @@ questions and notes. It tracks what you remember and plans what to study next.
 
 | Area | What it does |
 |---|---|
-| **Dashboard, Library, Study Planner** | Subjects, resources, tasks, a calendar with Google/Microsoft `.ics` import, light and dark theme |
+| **Dashboard, Library, Plan & Progress** | Subjects, resources, tasks, a calendar with Google/Microsoft `.ics` import, light and dark theme |
 | **Import document** | `.txt`, `.md`, `.docx`, `.pdf` and photos of handwriting (OCR). Rejects material that is not about learning (you can override it) |
 | **Study Session** (Study Tools tab) | Focused sessions with Focus Lock, flashcards (decks and Smart review), notes, practice quizzes |
 | **Question bank** | Complete multiple-choice questions (four same-type choices and an explanation), separate from flashcards. Written by AI or, as a fallback, by a rule-based writer |

@@ -44,11 +44,6 @@ const ALL_STEPS: TourStep[] = [
     target: { css: 'a.nav-link[title="My Library"]' },
   },
   {
-    title: 'Progress',
-    text: 'Shows how well you are remembering, a plan for what to review today, and a check of your study habits.',
-    target: { css: 'a.nav-link[title="Progress"]' },
-  },
-  {
     title: 'Pet',
     text: 'Your study pet. Spend the XP you earn on food, give it a bath and play a relaxing game.',
     target: { css: 'a.nav-link[title="Pet"]' },
@@ -59,9 +54,9 @@ const ALL_STEPS: TourStep[] = [
     target: { css: 'a.nav-link[title="Settings"]' },
   },
   {
-    title: 'Study Planner',
-    text: 'Opens your calendar and tasks.',
-    target: { css: '.topnav a', text: 'Study Planner' },
+    title: 'Plan & Progress',
+    text: 'One page with two tabs: your calendar and tasks, and your progress (how well you are remembering, today’s review plan and a check of your study habits).',
+    target: { css: '.topnav a', text: 'Plan & Progress' },
   },
   {
     title: 'Study Session',
@@ -123,31 +118,31 @@ const ALL_STEPS: TourStep[] = [
   {
     title: 'Planner: calendar',
     text: 'Click a day to see or add events. You can import a Google or Microsoft calendar file (.ics) so everything is in one place.',
-    route: '/app/planner',
+    route: '/app/plan',
     target: card('Calendar'),
   },
   {
     title: 'Planner: tasks',
     text: 'Add tasks with a due date and subject, and tick them off when done.',
-    route: '/app/planner',
+    route: '/app/plan',
     target: card('Tasks'),
   },
   {
     title: 'Retention score',
     text: 'An estimate of how much of your flashcard material you would still remember today, with a trend over time.',
-    route: '/app/progress',
+    route: '/app/plan?tab=progress',
     target: card('Retention score'),
   },
   {
     title: 'Today’s plan',
     text: 'What to review first, worked out from how well you remember each card. “Add plan to Planner” puts it on your calendar.',
-    route: '/app/progress',
+    route: '/app/plan?tab=progress',
     target: card('Today'),
   },
   {
     title: 'Study method audit',
     text: 'Checks your habits (spacing your study, testing yourself, mixing topics) and suggests what to change.',
-    route: '/app/progress',
+    route: '/app/plan?tab=progress',
     target: card('Study method audit'),
   },
   {
