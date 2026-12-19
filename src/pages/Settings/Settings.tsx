@@ -5,6 +5,7 @@ import Input from '../../components/common/Input'
 import ErrorMessage from '../../components/feedback/ErrorMessage'
 import { useAuth } from '../../hooks/useAuth'
 import { flush, getSyncStatus, subscribeSync } from '../../services/sync'
+import AiSourceCard from './AiSourceCard'
 import { authService, validatePassword } from '../../services/authService'
 // Settings page: edit profile name, change password, pick theme, and log out.
 export default function Settings() {
@@ -109,6 +110,7 @@ export default function Settings() {
         </div>
         <p className="small muted">Your choice is saved on this device.</p>
       </Card>
+      <AiSourceCard />
       <Card title="Tutorial">
         <p className="small muted">Replay the tour that explains each page and button.</p>
         <Button size="sm" onClick={() => window.dispatchEvent(new Event('ss:tour'))}>

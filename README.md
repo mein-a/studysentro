@@ -125,3 +125,7 @@ scripts/        copy-ocr-assets.mjs
 - The subject bar at the top picks the subject; Import, flashcards, notes, quizzes, focused sessions and the study path all work on that subject only. Older items without a subject can be moved into the chosen subject from the bar.
 - Study path: the subject's notes are divided into topics and shown as a Duolingo-style trail (`src/pages/StudyTools/StudyPath.tsx`).
 - Focus sessions go to full screen automatically; leaving full screen is recorded as an interruption.
+
+## AI source (cloud, browser or none)
+- Settings › AI source chooses where AI work is done: cloud (Gemini through the `study-ai` function), a model inside the browser (WebLLM + WebGPU, downloaded once and cached, `src/services/localAi.ts`), or no AI (rule-based tools).
+- Browser AI needs a recent Chrome or Edge on a computer. Small models are weaker than the cloud AI; notes from it have headings and bullets but no tables. Results are checked and anything unusable is dropped.

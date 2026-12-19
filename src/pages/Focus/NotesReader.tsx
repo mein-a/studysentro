@@ -102,7 +102,7 @@ export default function NotesReader({ session, docs, update, onFinish }: Props) 
     const topicText = doc.text.slice(topic.start, topic.end)
     setGraded(null)
     setChecked(null)
-    if (aiAvailable) {
+    if (aiAvailable()) {
       setGrading(true)
       try {
         setGraded(await aiGrade(topic.title, topicText, teach))

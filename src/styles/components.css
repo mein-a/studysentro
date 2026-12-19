@@ -1577,3 +1577,16 @@ textarea {
   cursor: pointer;
   font: inherit;
 }
+
+/* ---- AI source options ---- */
+.ai-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.ai-opt input {
+  width: auto;
+  flex: none;
+  margin-top: 3px;
+}

@@ -2,7 +2,14 @@ import { useMemo, useRef, useState } from 'react'
 import Button from '../../components/common/Button'
 import Card from '../../components/common/Card'
 import { useAuth } from '../../hooks/useAuth'
-import { aiAvailable, aiCards, aiNotes, aiQuestions } from '../../services/aiService'
+import {
+  activeProvider,
+  aiAvailable,
+  aiCards,
+  aiNotes,
+  aiQuestions,
+  providerLabel,
+} from '../../services/aiService'
 import {
   cardService,
   deckService,
@@ -96,11 +103,25 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
     setAiBusy(true)
     setAiNote('')
     const title = deckName.trim() || file?.name || 'Notes'
-    const [q, c, n] = await Promise.allSettled([
-      aiQuestions(title, text, 12),
-      aiCards(title, text, 16),
-      aiNotes(title, text),
-    ])
+    const provider = providerLabel()
+    /** Runs one job and reports success or failure instead of throwing. */
+    const settle = <T,>(job: () => Promise<T>): Promise<PromiseSettledResult<T>> =>
+      job().then(
+        (value) => ({ status: 'fulfilled', value }) as const,
+        (reason) => ({ status: 'rejected', reason }) as const,
+      )
+    const questionsJob = () => aiQuestions(title, text, 12)
+    const cardsJob = () => aiCards(title, text, 16)
+    const notesJob = () => aiNotes(title, text)
+    let q, c, n
+    if (activeProvider() === 'browser') {
+      // The browser model does one job at a time.
+      q = await settle(questionsJob)
+      c = await settle(cardsJob)
+      n = await settle(notesJob)
+    } else {
+      ;[q, c, n] = await Promise.all([settle(questionsJob), settle(cardsJob), settle(notesJob)])
+    }
     const failed = [q, c, n].find((r) => r.status === 'rejected') as
       PromiseRejectedResult | undefined
     setAi({
@@ -116,7 +137,7 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
     setAiNote(
       failed
         ? `Part of the AI request failed (${failed.reason?.message ?? 'unknown error'}). Those parts use the rule-based tools instead.`
-        : 'Written by AI. Read them through and untick anything wrong.',
+        : `Written by the ${provider}. Read them through and untick anything wrong.`,
     )
     setAiBusy(false)
   }
@@ -308,13 +329,19 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
           </div>
           <div className="card-soft" style={{ margin: '12px 0' }}>
             <div className="row" style={{ alignItems: 'center' }}>
-              <Button variant="accent" disabled={!aiAvailable || aiBusy} onClick={generateWithAi}>
-                {aiBusy ? 'AI is writing…' : ai ? 'Write again with AI' : 'Generate with AI'}
+              <Button variant="accent" disabled={!aiAvailable() || aiBusy} onClick={generateWithAi}>
+                {aiBusy
+                  ? 'AI is writing…'
+                  : ai
+                    ? `Write again with AI (${providerLabel()})`
+                    : `Generate with AI (${providerLabel()})`}
               </Button>
               <span className="small muted" style={{ flex: 1 }}>
-                {aiAvailable
+                {activeProvider() === 'cloud'
                   ? 'Proper questions with four plausible choices, flashcards and notes with tables and diagrams.'
-                  : 'AI is off: the app is not connected to the cloud. The rule-based tools are used.'}
+                  : activeProvider() === 'browser'
+                    ? 'Runs inside this browser: slower and simpler than the cloud AI (notes have no tables), but private and free. The first time it loads the model.'
+                    : 'No AI is on: the rule-based tools are used. You can turn on the browser AI in Settings › AI source.'}
               </span>
             </div>
             {aiNote && (
