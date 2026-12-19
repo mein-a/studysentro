@@ -10,6 +10,7 @@ import Register from './pages/auth/Register'
 import Dashboard from './pages/Dashboard/Dashboard'
 import Library from './pages/Library/Library'
 import Pet from './pages/Pet/Pet'
+import { FEATURES } from './data/features'
 import StudyTools from './pages/StudyTools/StudyTools'
 import Planner from './pages/Planner/Planner'
 import Settings from './pages/Settings/Settings'
@@ -38,7 +39,7 @@ export default function App() {
           <Route path="/app" element={<MainLayout />}>
             <Route index element={<Dashboard />} />
             <Route path="library" element={<Library />} />
-            <Route path="pet" element={<Pet />} />
+            {FEATURES.pet && <Route path="pet" element={<Pet />} />}
             <Route path="study-tools" element={<StudyTools />} />
             <Route path="notes/:id" element={<NotePage />} />
             <Route path="progress" element={<Progress />} />

@@ -1,3 +1,5 @@
+import { FEATURES } from './features'
+
 /**
  * The steps of the first-time tutorial. Each step points at one button or section of the real page
  * (found with a CSS selector, optionally the one whose text contains `text`) and explains what it does.
@@ -15,7 +17,7 @@ export interface TourStep {
 
 const card = (text: string) => ({ css: '.content section.card', text })
 
-export const TOUR_STEPS: TourStep[] = [
+const ALL_STEPS: TourStep[] = [
   {
     title: 'Welcome to StudySentro',
     text: 'This tour points at the real buttons and sections and tells you what each one does. Use Next, or the arrow keys. You can reopen the tour any time with the ? button at the top.',
@@ -184,3 +186,7 @@ export const TOUR_STEPS: TourStep[] = [
     route: '/app/study-tools?tab=import',
   },
 ]
+
+/** Steps of features that are switched off (see features.ts) are left out. */
+const PET_TITLES = ['Pet', 'Your pet', 'Feed', 'Clean and play']
+export const TOUR_STEPS = ALL_STEPS.filter((s) => FEATURES.pet || !PET_TITLES.includes(s.title))

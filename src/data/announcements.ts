@@ -1,3 +1,5 @@
+import { FEATURES } from './features'
+
 /** Announcements shown once to each user (newest first). Add an entry with a new `id` to announce something. */
 export interface Announcement {
   id: string
@@ -6,7 +8,7 @@ export interface Announcement {
   points: string[]
 }
 
-export const ANNOUNCEMENTS: Announcement[] = [
+const ALL: Announcement[] = [
   {
     id: '2026-12-pet',
     date: '2026-12-19',
@@ -30,3 +32,5 @@ export const ANNOUNCEMENTS: Announcement[] = [
     ],
   },
 ]
+
+export const ANNOUNCEMENTS = ALL.filter((a) => FEATURES.pet || a.id !== '2026-12-pet')
