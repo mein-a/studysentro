@@ -119,3 +119,9 @@ scripts/        copy-ocr-assets.mjs
 - Currently disabled because it is under development: the flag `pet` in `src/data/features.ts` is `false`, so the sidebar link, page, tutorial steps and announcement are hidden. Set it to `true` to bring it back.
 - Sidebar › Pet. Study XP (from finishing topics and Teach-Back) is the coin; food costs coins, washing is free (scrub the pet), and "Catch the treats" gives happiness. Stats drop with real time; the pet never dies, it only gets sleepy.
 - Logic in `src/utils/pet.ts`, page in `src/pages/Pet/`. Run `supabase/migrations/0003_pet.sql` to sync the pet (already applied to the development project).
+
+## Subjects first
+- Everything is organised by subject. With no subject, Study Session only shows "Create a subject to begin".
+- The subject bar at the top picks the subject; Import, flashcards, notes, quizzes, focused sessions and the study path all work on that subject only. Older items without a subject can be moved into the chosen subject from the bar.
+- Study path: the subject's notes are divided into topics and shown as a Duolingo-style trail (`src/pages/StudyTools/StudyPath.tsx`).
+- Focus sessions go to full screen automatically; leaving full screen is recorded as an interruption.

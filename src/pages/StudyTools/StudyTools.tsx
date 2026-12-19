@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import ImportDocument from './ImportDocument'
+import SubjectBar, { SubjectGate } from './SubjectBar'
+import { useAuth } from '../../hooks/useAuth'
+import { subjectService } from '../../services/subjectService'
 import StudyHub from './StudyHub'
 
 /** The tabs of the Study Tools page. */
@@ -39,8 +42,57 @@ export default function StudyTools() {
   // The deck the Quizzes tab should open with (set after importing a document).
   const [quizDeckId, setQuizDeckId] = useState('')
 
+  // The subject everything on this page belongs to. It is remembered between visits.
+  const { user } = useAuth()
+  const userId = user!.id
+  const saved = `ss.activeSubject.${userId}`
+  const [subjects, setSubjects] = useState(() => subjectService.list(userId))
+  const [subjectChoice, setSubjectChoice] = useState(() => {
+    try {
+      return localStorage.getItem(saved) ?? ''
+    } catch {
+      return ''
+    }
+  })
+  const subjectId = subjects.some((s) => s.id === subjectChoice)
+    ? subjectChoice
+    : (subjects[0]?.id ?? '')
+  const pickSubject = (id: string) => {
+    setSubjectChoice(id)
+    setQuizDeckId('')
+    try {
+      localStorage.setItem(saved, id)
+    } catch {
+      /* ignore */
+    }
+  }
+  const [version, setVersion] = useState(0) // bumps after older items are moved into the subject
+
+  // No subject yet: nothing to study or import until one is created.
+  if (subjects.length === 0)
+    return (
+      <div className="grid study-page">
+        <SubjectGate
+          onCreated={(s) => {
+            setSubjects(subjectService.list(userId))
+            pickSubject(s.id)
+          }}
+        />
+      </div>
+    )
+
   return (
     <div className="grid study-page">
+      <SubjectBar
+        subjects={subjects}
+        subjectId={subjectId}
+        onPick={pickSubject}
+        onCreated={(s) => {
+          setSubjects(subjectService.list(userId))
+          pickSubject(s.id)
+        }}
+        onMoved={() => setVersion((v) => v + 1)}
+      />
       <div className="chips" role="tablist" aria-label="Study tools">
         {TABS.map((t) => (
           <button
@@ -57,13 +109,23 @@ export default function StudyTools() {
       </div>
       {tab === 'import' && (
         <ImportDocument
+          key={subjectId}
+          subjectId={subjectId}
           onOpen={(next, deckId) => {
             setQuizDeckId(next === 'quizzes' ? deckId : '')
             setTab('study')
           }}
         />
       )}
-      {tab === 'study' && <StudyHub presetNoteId={presetNoteId} quizDeckId={quizDeckId} />}
+      {tab === 'study' && (
+        <StudyHub
+          key={`${subjectId}-${version}`}
+          presetNoteId={presetNoteId}
+          quizDeckId={quizDeckId}
+          subjectId={subjectId}
+          onImport={() => setTab('import')}
+        />
+      )}
     </div>
   )
 }

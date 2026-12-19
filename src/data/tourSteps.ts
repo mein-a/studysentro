@@ -92,14 +92,26 @@ const ALL_STEPS: TourStep[] = [
     target: { css: '.content section.card' },
   },
   {
+    title: 'Subjects come first',
+    text: 'Everything is kept inside a subject. If you have none yet, this page asks you to create one, and until then there is nothing to study or import. With subjects, pick the one you are working in here, or press “+ New subject”. Flashcards, quizzes, notes and the study path all show only the chosen subject.',
+    route: '/app/study-tools?tab=study',
+    target: { css: '.subject-bar' },
+  },
+  {
+    title: 'Study path',
+    text: 'The notes of the subject are divided into topics and shown as a trail, like Duolingo: green is finished, the pulsing one is next. Tap a topic to open it, or start a focused session on a note.',
+    route: '/app/study-tools?tab=study',
+    target: card('Study path'),
+  },
+  {
     title: 'Import document',
-    text: 'Upload a PDF, Word file, text file or a photo of handwritten notes. The app reads it, rejects it if it is not study material, and then makes notes with topics, tables and diagrams, quiz questions and flashcards.',
+    text: 'Pick the subject first, then upload a PDF, Word file, text file or a photo of handwritten notes. The app reads it, rejects it if it is not study material, and then makes notes with topics, tables and diagrams, quiz questions and flashcards.',
     route: '/app/study-tools?tab=import',
     target: { css: '.content section.card' },
   },
   {
     title: 'Focused session',
-    text: 'Pick material, a time limit and a mode. Notes mode shows your topics as a path with XP: read, highlight, then “Teach it back” in your own words and press Finish topic. Quiz mode asks one question at a time and marks them when you submit. Leaving the tab is recorded in your report (a web page cannot block other apps).',
+    text: 'Pick material, a time limit and a mode. Notes mode shows your topics as a path with XP: read, highlight, then “Teach it back” in your own words and press Finish topic. Quiz mode asks one question at a time and marks them when you submit. The session goes to full screen by itself; leaving full screen or the tab is recorded in your report (a web page cannot block other apps).',
     route: '/app/study-tools?tab=study',
     target: { css: '.study-stack section', text: 'Focused session' },
   },

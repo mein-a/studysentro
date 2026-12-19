@@ -8,12 +8,19 @@ import { sessionQuestions } from '../../utils/focusMaterials'
 import { MIN_QUIZ_CARDS, type QuizQuestion } from '../../utils/quiz'
 
 /** Quizzes tab: pick a deck, answer multiple-choice questions made from its cards, see the score. */
-export default function Quizzes({ presetDeckId = '' }: { presetDeckId?: string }) {
+export default function Quizzes({
+  presetDeckId = '',
+  subjectId,
+}: {
+  presetDeckId?: string
+  subjectId: string
+}) {
   const { user } = useAuth()
   const userId = user!.id
 
-  const decks = deckService.list(userId)
-  const cards = cardService.list(userId)
+  const decks = deckService.list(userId).filter((d) => d.subjectId === subjectId)
+  const deckIds = new Set(decks.map((d) => d.id))
+  const cards = cardService.list(userId).filter((c) => deckIds.has(c.deckId))
 
   const [deckId, setDeckId] = useState(presetDeckId)
   const [length, setLength] = useState(10)

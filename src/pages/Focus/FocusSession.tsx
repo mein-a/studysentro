@@ -37,6 +37,7 @@ export default function FocusSession() {
   )
   const [report, setReport] = useState<FocusReport | null>(null)
   const [now, setNow] = useState(Date.now())
+  const [isFull, setIsFull] = useState(() => !!document.fullscreenElement)
   const [welcomeBack, setWelcomeBack] = useState('') // short message after returning to the page
   const sessionRef = useRef(session) // the latest session for event handlers that outlive a render
   sessionRef.current = session
@@ -107,6 +108,8 @@ export default function FocusSession() {
     sessionRef.current = null
     setSession(null)
     setReport(result)
+    // The session is over: leave full screen (the listener above stops because the session is gone).
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => undefined)
   }, [])
 
   // Clock: tick twice a second. The time is always worked out from the end time, never counted,
@@ -115,6 +118,31 @@ export default function FocusSession() {
     const timer = setInterval(() => setNow(Date.now()), 500)
     return () => clearInterval(timer)
   }, [])
+
+  // Full screen: the session asks for it automatically (the Start button's click allows it). If the
+  // browser refused, or the student pressed Esc, a bar offers to go back, and leaving is recorded.
+  useEffect(() => {
+    if (!session) return
+    if (!document.fullscreenElement)
+      document.documentElement.requestFullscreen?.().catch(() => undefined)
+    const onChange = () => {
+      const full = !!document.fullscreenElement
+      setIsFull(full)
+      if (!full && sessionRef.current) {
+        update((s) => ({
+          ...s,
+          interruptions: [
+            ...s.interruptions,
+            { at: new Date().toISOString(), seconds: 1, cause: 'fullscreen' },
+          ],
+        }))
+        setWelcomeBack('You left full screen; it was recorded. Press the button to go back.')
+      }
+    }
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.id, update])
 
   // Time is up.
   useEffect(() => {
@@ -216,7 +244,12 @@ export default function FocusSession() {
                 {report.interruptions.map((i, n) => (
                   <div className="list-item" key={n}>
                     {new Date(i.at).toLocaleTimeString()} ·{' '}
-                    {i.cause === 'tab' ? 'switched tab' : 'left the window'} · {i.seconds} s away
+                    {i.cause === 'tab'
+                      ? 'switched tab'
+                      : i.cause === 'fullscreen'
+                        ? 'left full screen'
+                        : 'left the window'}{' '}
+                    · {i.seconds} s away
                   </div>
                 ))}
               </>
@@ -291,12 +324,15 @@ export default function FocusSession() {
           <span className="tag" title="Times you left this page">
             Interruptions: {s.interruptions.length}
           </span>
-          <Button
-            size="sm"
-            onClick={() => document.documentElement.requestFullscreen?.().catch(() => undefined)}
-          >
-            Full screen
-          </Button>
+          {!isFull && document.fullscreenEnabled && (
+            <Button
+              size="sm"
+              variant="accent"
+              onClick={() => document.documentElement.requestFullscreen?.().catch(() => undefined)}
+            >
+              Return to full screen
+            </Button>
+          )}
           <Button
             size="sm"
             variant="danger"

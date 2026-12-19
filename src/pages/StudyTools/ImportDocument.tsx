@@ -21,6 +21,7 @@ import { checkLearningMaterial } from '../../utils/relevance'
 import { cleanBullets, readMinutes, splitIntoTopics, toTopicMarkdown } from '../../utils/topics'
 
 interface Props {
+  subjectId: string // the subject the document is imported into (chosen at the top of the page)
   /** Switches the Study Tools tab (used by the buttons after a deck is created). */
   onOpen: (tab: 'flashcards' | 'quizzes' | 'notes', deckId: string) => void
 }
@@ -39,7 +40,7 @@ const METHOD_LABEL: Record<ReadResult['method'], string> = {
  * learning material are rejected with the reasons. Everything happens in the browser; nothing is
  * uploaded. This is rule-based, not AI, so the student reviews the text and the cards.
  */
-export default function ImportDocument({ onOpen }: Props) {
+export default function ImportDocument({ onOpen, subjectId }: Props) {
   const { user } = useAuth()
   const userId = user!.id
   const subjects = subjectService.list(userId)
@@ -53,7 +54,6 @@ export default function ImportDocument({ onOpen }: Props) {
   const [override, setOverride] = useState(false) // "use it anyway" after a rejection
   const [skipped, setSkipped] = useState<Set<string>>(new Set()) // fronts of cards that were unticked
   const [deckName, setDeckName] = useState('')
-  const [subjectId, setSubjectId] = useState('')
   const [saveNote, setSaveNote] = useState(true)
   const [createdDeckId, setCreatedDeckId] = useState('')
   // Result of "Generate with AI" (null = not used; the rule-based drafts are shown instead).
@@ -299,21 +299,12 @@ export default function ImportDocument({ onOpen }: Props) {
                 onChange={(e) => setDeckName(e.target.value)}
               />
             </label>
-            <label className="field">
-              <span>Subject (optional)</span>
-              <select
-                className="input"
-                value={subjectId}
-                onChange={(e) => setSubjectId(e.target.value)}
-              >
-                <option value="">No subject</option>
-                {subjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="field">
+              <span>Subject</span>
+              <div className="input" style={{ display: 'flex', alignItems: 'center' }}>
+                {subjects.find((x) => x.id === subjectId)?.name ?? 'Choose a subject above'}
+              </div>
+            </div>
           </div>
           <div className="card-soft" style={{ margin: '12px 0' }}>
             <div className="row" style={{ alignItems: 'center' }}>

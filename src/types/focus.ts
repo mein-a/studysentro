@@ -14,7 +14,7 @@ export interface FocusMaterial {
 export interface Interruption {
   at: string // ISO timestamp of when they left
   seconds: number // how long they were away
-  cause: 'tab' | 'window'
+  cause: 'tab' | 'window' | 'fullscreen'
 }
 
 /** A session that is running right now. It is saved after every change so a page reload resumes it. */

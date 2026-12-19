@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Button from '../../components/common/Button'
 import RichText, {
   DIAGRAM_TEMPLATE,
@@ -19,6 +19,7 @@ import { cleanBullets, readMinutes, splitIntoTopics } from '../../utils/topics'
  */
 export default function NotePage() {
   const { id = '' } = useParams()
+  const [query] = useSearchParams()
   const { user } = useAuth()
   const userId = user!.id
   const navigate = useNavigate()
@@ -32,6 +33,20 @@ export default function NotePage() {
 
   const text = useMemo(() => cleanBullets(note?.body ?? ''), [note])
   const topics = useMemo(() => splitIntoTopics(text, note?.title ?? 'Notes'), [text, note])
+
+  // Coming from the study path (?topic=3): scroll to that topic.
+  const wantedTopic = Number(query.get('topic'))
+  useEffect(() => {
+    if (!query.has('topic') || !topics[wantedTopic]) return
+    const t = setTimeout(
+      () =>
+        document
+          .getElementById(`${id}-${topics[wantedTopic].id}`)
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      150,
+    )
+    return () => clearTimeout(t)
+  }, [id, topics, wantedTopic, query])
 
   if (!note) return <Navigate to="/app/study-tools?tab=study" replace />
 

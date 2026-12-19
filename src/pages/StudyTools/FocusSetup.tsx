@@ -28,7 +28,13 @@ export const formatUsed = (seconds: number) =>
  * the materials, and a time limit; then the full-screen session opens and the rest of StudySentro locks.
  * Quiz and notes sessions share this one screen and the same Focus Lock system.
  */
-export default function FocusSetup({ presetNoteId = '' }: { presetNoteId?: string }) {
+export default function FocusSetup({
+  presetNoteId = '',
+  subjectId,
+}: {
+  presetNoteId?: string
+  subjectId: string // the subject chosen at the top of the page
+}) {
   const { user } = useAuth()
   const userId = user!.id
   const navigate = useNavigate()
@@ -37,7 +43,6 @@ export default function FocusSetup({ presetNoteId = '' }: { presetNoteId?: strin
   const reports = recentReports(userId)
 
   const [kind, setKind] = useState<FocusKind>(presetNoteId ? 'notes' : 'quiz')
-  const [subjectId, setSubjectId] = useState('all') // 'all' = every subject
   const [minutes, setMinutes] = useState(DEFAULTS[presetNoteId ? 'notes' : 'quiz'].minutes)
   const [questionCount, setQuestionCount] = useState(DEFAULTS.quiz.questions)
   // Materials the student switched off. Coming from a note's page, only that note starts ticked.
@@ -55,8 +60,7 @@ export default function FocusSetup({ presetNoteId = '' }: { presetNoteId?: strin
 
   // Materials of the chosen subject that suit this kind of session (decks are only for quizzes).
   const options = allMaterials.filter(
-    (m) =>
-      (subjectId === 'all' || m.subjectId === subjectId) && (kind === 'quiz' || m.type !== 'deck'),
+    (m) => m.subjectId === subjectId && (kind === 'quiz' || m.type !== 'deck'),
   )
   const chosen = options.filter((m) => m.readable && !unticked.has(`${m.type}:${m.id}`))
   const poolSize = useMemo(
@@ -95,11 +99,8 @@ export default function FocusSetup({ presetNoteId = '' }: { presetNoteId?: strin
         id: uid(),
         userId,
         kind,
-        subjectId: subjectId === 'all' ? '' : subjectId,
-        subjectName:
-          subjectId === 'all'
-            ? 'All subjects'
-            : (subjects.find((s) => s.id === subjectId)?.name ?? ''),
+        subjectId,
+        subjectName: subjects.find((s) => s.id === subjectId)?.name ?? '',
         materials: chosen.map(({ type, id, title }) => ({ type, id, title })),
         startedAt: now,
         endsAt: now + minutes * 60_000,
@@ -113,6 +114,8 @@ export default function FocusSetup({ presetNoteId = '' }: { presetNoteId?: strin
     } catch (e) {
       return setError((e as Error).message)
     }
+    // Go full screen straight away (this click is the permission the browser needs).
+    document.documentElement.requestFullscreen?.().catch(() => undefined)
     navigate('/focus')
   }
 
@@ -120,10 +123,10 @@ export default function FocusSetup({ presetNoteId = '' }: { presetNoteId?: strin
     <div className="grid">
       <Card title="Focused study session">
         <p className="small muted">
-          Focus Lock opens a full-screen workspace with a countdown and locks the other StudySentro
-          sections until the session ends. The browser can't stop you from closing the tab or
-          pressing Alt+Tab, so it detects when you leave, keeps the timer running and records each
-          interruption in your report. An emergency exit is always available.
+          Focus Lock opens in full screen automatically, with a countdown, and locks the other
+          StudySentro sections until the session ends. The browser can't stop you from closing the
+          tab or pressing Alt+Tab, so it detects when you leave, keeps the timer running and records
+          each interruption in your report. An emergency exit is always available.
         </p>
 
         <div className="chips" role="group" aria-label="Session type">
@@ -144,21 +147,6 @@ export default function FocusSetup({ presetNoteId = '' }: { presetNoteId?: strin
         </div>
 
         <div className="row two">
-          <label className="field">
-            <span>Subject</span>
-            <select
-              className="input"
-              value={subjectId}
-              onChange={(e) => setSubjectId(e.target.value)}
-            >
-              <option value="all">All subjects</option>
-              {subjects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
           <label className="field">
             <span>{kind === 'quiz' ? 'Time limit (minutes)' : 'Study duration (minutes)'}</span>
             <input

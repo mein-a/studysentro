@@ -6,7 +6,6 @@ import Input from '../../components/common/Input'
 import EmptyState from '../../components/feedback/EmptyState'
 import { useAuth } from '../../hooks/useAuth'
 import { cardService, deckService, newCardFields, noteService } from '../../services/studyService'
-import { subjectService } from '../../services/subjectService'
 import { extractTermPairs, makeCornell, makeOutline, makeSummary } from '../../utils/noteTools'
 import { readMinutes, splitIntoTopics } from '../../utils/topics'
 import TopicPreview from './TopicPreview'
@@ -22,18 +21,17 @@ const STYLES: { id: Style; label: string }[] = [
 ]
 
 /** Notes tab: paste text, generate notes or flashcards from it (rule-based, no AI), save and reuse notes. */
-export default function Notes() {
+export default function Notes({ subjectId }: { subjectId: string }) {
   const { user } = useAuth()
   const userId = user!.id
-  const subjects = subjectService.list(userId)
   const navigate = useNavigate()
 
-  const [notes, setNotes] = useState(() => noteService.list(userId))
+  const readNotes = () => noteService.list(userId).filter((n) => n.subjectId === subjectId)
+  const [notes, setNotes] = useState(readNotes)
   const [source, setSource] = useState('') // the pasted text
   const [style, setStyle] = useState<Style>('summary')
   const [length, setLength] = useState(5) // how many key sentences to keep
   const [title, setTitle] = useState('')
-  const [subjectId, setSubjectId] = useState('')
   const [result, setResult] = useState('') // the generated (and editable) note
   const [mode, setMode] = useState<'preview' | 'edit'>('preview') // how "Your note" is shown
   const [message, setMessage] = useState('')
@@ -75,7 +73,7 @@ export default function Notes() {
         body: result,
         createdAt: new Date().toISOString(),
       })
-      setNotes(noteService.list(userId))
+      setNotes(readNotes())
       say('Note saved.')
     } catch (e) {
       say('', (e as Error).message)
@@ -121,7 +119,6 @@ export default function Notes() {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <strong>{n.title}</strong>
                 <div className="small muted">
-                  {subjects.find((s) => s.id === n.subjectId)?.name ?? 'No subject'} ·{' '}
                   {new Date(n.createdAt).toLocaleDateString()} ·{' '}
                   {splitIntoTopics(n.body, n.title).length} topics ·{' '}
                   {readMinutes(n.body.split(/\s+/).length)} min read
@@ -144,7 +141,7 @@ export default function Notes() {
                 onClick={() => {
                   if (!confirm(`Delete "${n.title}"?`)) return
                   noteService.remove(userId, n.id)
-                  setNotes(noteService.list(userId))
+                  setNotes(readNotes())
                 }}
               >
                 Delete
@@ -216,25 +213,8 @@ export default function Notes() {
           </Card>
 
           <Card title="Your note">
-            <div className="row two">
+            <div className="row">
               <Input label="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
-              <div className="field">
-                <label>
-                  <span>Subject (optional)</span>
-                  <select
-                    className="input"
-                    value={subjectId}
-                    onChange={(e) => setSubjectId(e.target.value)}
-                  >
-                    <option value="">No subject</option>
-                    {subjects.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
             </div>
             <div className="chips" role="group" aria-label="Note view">
               <button

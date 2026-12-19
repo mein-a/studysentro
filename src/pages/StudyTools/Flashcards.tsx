@@ -22,7 +22,6 @@ import {
   type Rating,
 } from '../../utils/recall'
 import { arrange } from '../../utils/quiz'
-import { subjectService } from '../../services/subjectService'
 import type { Deck, Flashcard } from '../../types/study'
 
 /** Which screen is showing: the deck list, one deck's card editor, or a review session. */
@@ -33,20 +32,27 @@ type View =
 const ALL = '*'
 
 /** Flashcards tab: create decks, add cards, and review the cards that are due. */
-export default function Flashcards() {
+export default function Flashcards({ subjectId: inSubject }: { subjectId: string }) {
   const { user } = useAuth()
   const userId = user!.id
 
   const [view, setView] = useState<View>({ page: 'decks' })
-  const [decks, setDecks] = useState<Deck[]>(() => deckService.list(userId))
-  const [cards, setCards] = useState<Flashcard[]>(() => cardService.list(userId))
+  /** Only the decks of the chosen subject, and the cards in them. */
+  const readDecks = () => deckService.list(userId).filter((d) => d.subjectId === inSubject)
+  const readCards = (ds: Deck[]) => {
+    const ids = new Set(ds.map((d) => d.id))
+    return cardService.list(userId).filter((c) => ids.has(c.deckId))
+  }
+  const [decks, setDecks] = useState<Deck[]>(readDecks)
+  const [cards, setCards] = useState<Flashcard[]>(() => readCards(readDecks()))
   const [deckDialog, setDeckDialog] = useState(false)
   const [error, setError] = useState('')
 
   /** Re-reads decks and cards from storage after any change. */
   const reload = () => {
-    setDecks(deckService.list(userId))
-    setCards(cardService.list(userId))
+    const ds = readDecks()
+    setDecks(ds)
+    setCards(readCards(ds))
   }
 
   /** Runs a storage action and shows its error message (if any) instead of crashing. */
@@ -194,11 +200,14 @@ export default function Flashcards() {
       )}
       {deckDialog && (
         <NewDeckModal
-          userId={userId}
           onClose={() => setDeckDialog(false)}
-          onSave={(name, subjectId) => {
+          onSave={(name) => {
             runSafely(() =>
-              deckService.add(userId, { name, subjectId, createdAt: new Date().toISOString() }),
+              deckService.add(userId, {
+                name,
+                subjectId: inSubject,
+                createdAt: new Date().toISOString(),
+              }),
             )
             setDeckDialog(false)
           }}
@@ -208,25 +217,21 @@ export default function Flashcards() {
   )
 }
 
-/** Pop-up asking for a deck name and (optionally) its subject. */
+/** Pop-up asking for a deck name (the deck goes into the subject chosen at the top of the page). */
 function NewDeckModal({
-  userId,
   onClose,
   onSave,
 }: {
-  userId: string
   onClose: () => void
-  onSave: (name: string, subjectId: string) => void
+  onSave: (name: string) => void
 }) {
   const [name, setName] = useState('')
-  const [subjectId, setSubjectId] = useState('')
   const [error, setError] = useState('')
-  const subjects = subjectService.list(userId)
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return setError('Deck name is required.')
-    onSave(name.trim(), subjectId)
+    onSave(name.trim())
   }
 
   return (
@@ -239,23 +244,6 @@ function NewDeckModal({
           onChange={(e) => setName(e.target.value)}
           autoFocus
         />
-        <div className="field">
-          <label>
-            <span>Subject (optional)</span>
-            <select
-              className="input"
-              value={subjectId}
-              onChange={(e) => setSubjectId(e.target.value)}
-            >
-              <option value="">No subject</option>
-              {subjects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" variant="primary">
