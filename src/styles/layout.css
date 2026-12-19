@@ -183,6 +183,14 @@
 .pub-nav .brand {
   padding: 0;
 }
+.pub-nav .brand img {
+  height: 84px;
+}
+@media (max-width: 640px) {
+  .pub-nav .brand img {
+    height: 64px;
+  }
+}
 .pub-nav .links {
   display: flex;
   gap: 18px;

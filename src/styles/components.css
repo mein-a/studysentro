@@ -1098,11 +1098,6 @@ textarea {
     var(--bg) 70%
   );
 }
-.loading-logo {
-  height: 44px;
-  width: auto;
-  margin-bottom: 8px;
-}
 .loading-text {
   margin: 0;
   font-family: var(--font-ui);

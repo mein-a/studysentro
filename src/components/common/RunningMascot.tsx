@@ -1,5 +1,4 @@
 import { useEffect, useId, useState } from 'react'
-import logo from '../../assets/images/logo.png'
 import mascot from '../../assets/images/mascot-run.png'
 
 /**
@@ -201,7 +200,7 @@ const TIPS = [
 ]
 
 /**
- * Full-screen loading page: logo, the running mascot, a moving progress bar and a study tip.
+ * Full-screen loading page: the running mascot, a moving progress bar and a study tip.
  * Used while the app starts and wherever a whole page is waiting for something.
  */
 export function LoadingScreen({ text = 'Loading…' }: { text?: string }) {
@@ -213,7 +212,6 @@ export function LoadingScreen({ text = 'Loading…' }: { text?: string }) {
 
   return (
     <div className="loading-screen" role="status" aria-live="polite">
-      <img className="loading-logo" src={logo} alt="StudySentro" />
       <RunningMascot size={240} />
       <p className="loading-text">{text}</p>
       <div className="loading-bar" aria-hidden="true">
