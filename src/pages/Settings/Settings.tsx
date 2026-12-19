@@ -109,6 +109,12 @@ export default function Settings() {
         </div>
         <p className="small muted">Your choice is saved on this device.</p>
       </Card>
+      <Card title="Tutorial">
+        <p className="small muted">Replay the tour that explains each page and button.</p>
+        <Button size="sm" onClick={() => window.dispatchEvent(new Event('ss:tour'))}>
+          Show the tutorial
+        </Button>
+      </Card>
       <Card title="Cloud sync">
         {!sync.enabled ? (
           <p className="small muted">

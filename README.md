@@ -110,3 +110,7 @@ scripts/        copy-ocr-assets.mjs
 - Run `supabase/migrations/0002_topic_progress.sql` in the Supabase SQL editor (already applied to the project used during development).
 - Redeploy the `study-ai` Edge Function from `supabase/functions/study-ai/index.ts`; it now has a `grade` task for AI-graded Teach-Back.
 - Study entry points are merged: the header's "Study Session" opens one page with "Study" and "Import document" tabs.
+
+## Tutorial and announcements
+- First login opens a step-by-step tutorial (`src/data/tourSteps.ts`). Replay it with the `?` button in the header or Settings › Tutorial.
+- Announcements (`src/data/announcements.ts`) show once per user as a bar under the header. Add an entry with a new `id` to announce an update.

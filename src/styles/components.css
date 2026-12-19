@@ -1273,3 +1273,45 @@ textarea {
   color: #2b6a00;
   font-weight: 700;
 }
+
+/* ---- Tutorial and announcement ---- */
+.tour-items {
+  margin: 8px 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+.tour-dots {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 12px;
+}
+.tour-dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border, #d5dbe2);
+}
+.tour-dots span.past {
+  background: #58cc02;
+}
+.tour-dots span.on {
+  background: var(--primary, #1685b8);
+  width: 20px;
+  border-radius: 6px;
+}
+.modal:has(.tour-items) {
+  width: min(560px, 100%);
+}
+.announce {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface-2, #eef3f8);
+  border-left: 4px solid var(--accent, #f29a38);
+}
+.announce ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}

@@ -30,6 +30,14 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
       </nav>
       <Button
         size="sm"
+        onClick={() => window.dispatchEvent(new Event('ss:tour'))}
+        aria-label="Open the tutorial"
+        title="Tutorial: what each button does"
+      >
+        ?
+      </Button>
+      <Button
+        size="sm"
         onClick={toggleTheme}
         aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
       >

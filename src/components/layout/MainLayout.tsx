@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import Header from './Header'
+import AnnouncementBanner from '../common/AnnouncementBanner'
+import Tour from '../common/Tour'
 import { NAV } from './nav'
 import { useAuth } from '../../hooks/useAuth'
 import { focusService } from '../../services/focusService'
@@ -34,6 +36,28 @@ export default function MainLayout() {
       }
       return n
     })
+  // The first-time tutorial: opens by itself once per user, and again from the ? button or Settings.
+  const tourKey = user ? `ss.tourDone.${user.id}` : ''
+  const [tour, setTour] = useState(() => {
+    try {
+      return !!tourKey && !localStorage.getItem(tourKey)
+    } catch {
+      return false
+    }
+  })
+  useEffect(() => {
+    const open = () => setTour(true)
+    window.addEventListener('ss:tour', open)
+    return () => window.removeEventListener('ss:tour', open)
+  }, [])
+  const closeTour = () => {
+    setTour(false)
+    try {
+      localStorage.setItem(tourKey, '1')
+    } catch {
+      /* ignore */
+    }
+  }
   // Not logged in: go to the login page instead.
   if (!user) return <Navigate to="/login" replace />
   // A focus session is running: every other section is locked, so go back to the session.
@@ -55,9 +79,11 @@ export default function MainLayout() {
         <Header onMenu={() => setOpen(true)} />
         <main className="content">
           <h1 className="sr-only">{title}</h1>
+          {!tour && <AnnouncementBanner userId={user.id} />}
           <Outlet />
         </main>
       </div>
+      {tour && <Tour onClose={closeTour} />}
     </div>
   )
 }
