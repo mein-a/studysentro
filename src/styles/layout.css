@@ -228,6 +228,33 @@
 .hero .hl {
   color: var(--hl1);
 }
+.hero .grow {
+  display: inline-block;
+  transform-origin: 50% 80%;
+  animation: hero-grow 3.9s ease-in-out infinite;
+}
+.hero .g2 {
+  animation-delay: 1.3s;
+}
+.hero .g3 {
+  animation-delay: 2.6s;
+}
+/* Each word grows in turn, then shrinks back while the next one grows. */
+@keyframes hero-grow {
+  0%,
+  33%,
+  100% {
+    transform: scale(1);
+  }
+  12% {
+    transform: scale(1.22);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero .grow {
+    animation: none;
+  }
+}
 .hero .hl2 {
   color: var(--hl2);
 }

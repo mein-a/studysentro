@@ -1,4 +1,3 @@
-import mascot from '../../assets/images/mascot.png'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 // Feature cards on the landing page.
@@ -31,12 +30,11 @@ export default function Landing() {
   return (
     <>
       <section className="hero">
-        <div className="mascot" aria-hidden>
-          <img src={mascot} alt="" width="160" height="160" />
-          <span className="shadow" />
-        </div>
         <h1>
-          <span className="hl">Study Smarter,</span> <span className="hl2">Stay</span> Organized
+          <span className="grow g1 hl">Study</span> <span className="grow g2 hl">Smarter,</span>{' '}
+          <span className="grow g3">
+            <span className="hl2">Stay</span> Organized
+          </span>
         </h1>
         <p>
           Manage your time, keep your learning resources together, and practise with flashcards and
