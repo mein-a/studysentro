@@ -8,6 +8,16 @@ export interface Announcement {
 
 export const ANNOUNCEMENTS: Announcement[] = [
   {
+    id: '2026-12-pet',
+    date: '2026-12-19',
+    title: 'New: your study pet!',
+    points: [
+      'Your study XP is now coins. Spend them on food for your carabao.',
+      'Give it a bath by scrubbing it, and play “Catch the treats” for happiness.',
+      'Find it under Pet in the sidebar. It never dies; it only gets sleepy if you are away.',
+    ],
+  },
+  {
     id: '2026-12-alpha1-update',
     date: '2026-12-19',
     title: 'What’s new in StudySentro 1.0.0-alpha.1',

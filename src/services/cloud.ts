@@ -38,6 +38,7 @@ export const COLLECTIONS: Record<string, TableMap> = {
   focusreport: { table: 'focus_reports' },
   mark: { table: 'marks', rename: { start: 'start_pos', end: 'end_pos' } },
   topicprogress: { table: 'topic_progress' },
+  pet: { table: 'pets' },
   setting: { table: 'settings', nullable: ['examDate'] },
 }
 

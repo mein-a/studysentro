@@ -1,5 +1,6 @@
 import dashboard from '../../assets/icons/dashboard.svg'
 import library from '../../assets/icons/library.svg'
+import tools from '../../assets/icons/tools.svg'
 import settings from '../../assets/icons/settings.svg'
 // Links shown in the sidebar (top group).
 export const SIDE_NAV = [
@@ -7,6 +8,8 @@ export const SIDE_NAV = [
   { to: '/app/library', label: 'My Library', icon: library },
   // Retention score, today's plan and the study method audit.
   { to: '/app/progress', label: 'Progress', icon: dashboard },
+  // The study pet: feed it with study XP, clean it, play a game.
+  { to: '/app/pet', label: 'Pet', icon: tools },
 ]
 // Links pinned to the bottom of the sidebar.
 export const BOTTOM_NAV = [{ to: '/app/settings', label: 'Settings', icon: settings }]

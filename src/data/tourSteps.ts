@@ -47,6 +47,11 @@ export const TOUR_STEPS: TourStep[] = [
     target: { css: 'a.nav-link[title="Progress"]' },
   },
   {
+    title: 'Pet',
+    text: 'Your study pet. Spend the XP you earn on food, give it a bath and play a relaxing game.',
+    target: { css: 'a.nav-link[title="Pet"]' },
+  },
+  {
     title: 'Settings',
     text: 'Your profile, password, light or dark theme, this tutorial and cloud sync.',
     target: { css: 'a.nav-link[title="Settings"]' },
@@ -142,6 +147,24 @@ export const TOUR_STEPS: TourStep[] = [
     text: 'Checks your habits (spacing your study, testing yourself, mixing topics) and suggests what to change.',
     route: '/app/progress',
     target: card('Study method audit'),
+  },
+  {
+    title: 'Your pet',
+    text: 'Its three bars slowly go down over time. Your pet never dies: if you neglect it, it only gets sleepy.',
+    route: '/app/pet',
+    target: { css: '.pet-stage' },
+  },
+  {
+    title: 'Feed',
+    text: 'Food costs coins. Your coins are the XP you earn by finishing topics and Teach-Back, so studying is how you feed your pet.',
+    route: '/app/pet',
+    target: card('Feed'),
+  },
+  {
+    title: 'Clean and play',
+    text: 'A bath is free: rub the pet to scrub it. The mini-game turns your score into happiness.',
+    route: '/app/pet',
+    target: card('Clean'),
   },
   {
     title: 'Appearance',

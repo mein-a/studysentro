@@ -114,3 +114,7 @@ scripts/        copy-ocr-assets.mjs
 ## Tutorial and announcements
 - First login opens a pointing tutorial: it highlights real buttons and sections and explains each one (`src/data/tourSteps.ts`, `src/components/common/Tour.tsx`). Replay it with the `?` button in the header or Settings › Tutorial.
 - Announcements (`src/data/announcements.ts`) show once per user as a bar under the header. Add an entry with a new `id` to announce an update.
+
+## Study pet
+- Sidebar › Pet. Study XP (from finishing topics and Teach-Back) is the coin; food costs coins, washing is free (scrub the pet), and "Catch the treats" gives happiness. Stats drop with real time; the pet never dies, it only gets sleepy.
+- Logic in `src/utils/pet.ts`, page in `src/pages/Pet/`. Run `supabase/migrations/0003_pet.sql` to sync the pet (already applied to the development project).
