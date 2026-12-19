@@ -31,10 +31,8 @@ export default function Landing() {
     <>
       <section className="hero">
         <h1>
-          <span className="grow g1 hl">Study</span> <span className="grow g2 hl">Smarter,</span>{' '}
-          <span className="grow g3">
-            <span className="hl2">Stay</span> Organized
-          </span>
+          <span className="grow g1 hl">Study</span> <span className="grow g2 hl2">Smarter,</span>{' '}
+          <span className="grow g3">Together</span>
         </h1>
         <p>
           Manage your time, keep your learning resources together, and practise with flashcards and
