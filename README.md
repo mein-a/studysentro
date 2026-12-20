@@ -137,3 +137,7 @@ scripts/        copy-ocr-assets.mjs
 - If no AI is on, or a part fails, the rule-based tools fill that part. The summary says which source wrote what.
 - Documents that fail the study-material check are still rejected, with a "use it anyway" button.
 - Tick "Let me review…" on the import page (remembered in `ss.importReview`) to keep the old review-then-save flow.
+
+## Progress charts and Library ↔ Study Session
+- Plan & Progress › Progress opens with a "Progress overview": number tiles (focus time, accuracy, streak, topics, XP, cards) and hand-drawn SVG charts (focus time and answers per day, accuracy, quiz session scores, memory strength donut, forgetting forecast, task donut, 12-week activity calendar, topics and cards per subject). No chart library; `src/components/charts/Charts.tsx`, `src/pages/Progress/ProgressCharts.tsx`. A subject filter limits every chart to one subject.
+- My Library and the Study Session share the same subjects. With no subject, both open a "Create a subject first" pop-up (`SubjectPopup`). Library's Import button opens the Study Session import for the chosen subject, each subject card has Study / Import buttons and counts, and every document imported in the Study Session is also listed in the Library.

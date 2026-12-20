@@ -14,12 +14,14 @@ const unfiled = (userId: string) => ({
 })
 
 /** The form that creates a subject. */
-function NewSubjectForm({
+export function NewSubjectForm({
   onCreated,
   onCancel,
+  cancelLabel = 'Cancel',
 }: {
   onCreated: (s: Subject) => void
   onCancel?: () => void
+  cancelLabel?: string
 }) {
   const { user } = useAuth()
   const [name, setName] = useState('')
@@ -57,7 +59,7 @@ function NewSubjectForm({
       <Button type="submit" variant="primary">
         Create subject
       </Button>
-      {onCancel && <Button onClick={onCancel}>Cancel</Button>}
+      {onCancel && <Button onClick={onCancel}>{cancelLabel}</Button>}
     </form>
   )
 }

@@ -18,6 +18,7 @@ import {
   noteService,
   questionService,
 } from '../../services/studyService'
+import { resourceService } from '../../services/resourceService'
 import { subjectService } from '../../services/subjectService'
 import { makeFlashcardSet, type GeneratedCard } from '../../utils/generate'
 import { makeTables } from '../../utils/noteTable'
@@ -200,7 +201,7 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
       // A study document is imported automatically; anything else shows the rejection below.
       if (!review && checkLearningMaterial(cleaned, read.confidence).ok) {
         setBusy(false)
-        await autoImport(cleaned, name)
+        await autoImport(cleaned, name, chosen.name)
       }
     } catch (e) {
       setError((e as Error).message || 'Could not read that file.')
@@ -216,6 +217,7 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
     cards: GeneratedCard[]
     questions: QuestionDraft[]
     notes: string // '' = no note
+    fileName: string // the imported file, listed in My Library
   }) => {
     const deck = deckService.add(userId, {
       name: content.name,
@@ -249,6 +251,15 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
         createdAt: new Date().toISOString(),
       }),
     )
+    // The file is also listed in My Library under the same subject, so the two pages stay connected.
+    if (content.fileName)
+      resourceService.add(userId, {
+        subjectId,
+        title: content.name,
+        description: `Imported in Study Session: ${content.cards.length} flashcards, ${content.questions.length} questions`,
+        type: 'file',
+        location: content.fileName,
+      })
     return deck.id
   }
 
@@ -267,7 +278,13 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
         note: '',
       })
       setCreatedDeckId(
-        saveAll({ name: deckName.trim(), cards: kept, questions: keptQuestions, notes }),
+        saveAll({
+          name: deckName.trim(),
+          cards: kept,
+          questions: keptQuestions,
+          notes,
+          fileName: file?.name ?? '',
+        }),
       )
       setError('')
     } catch (e) {
@@ -279,7 +296,7 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
    * Automatic import: writes the cards, questions and notes with the AI (when one is on) and saves them
    * straight into the subject. Any part the AI could not write is made by the rule-based tools instead.
    */
-  const autoImport = async (body: string, name: string) => {
+  const autoImport = async (body: string, name: string, fileName: string) => {
     setAuto(true)
     setError('')
     try {
@@ -300,7 +317,7 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
       const notes = made.notes || ruleNotes(body, title)
       if (cards.length === 0 && questions.length === 0 && !notes)
         throw new Error('Nothing usable could be made from this text.')
-      const deckId = saveAll({ name: title, cards, questions, notes })
+      const deckId = saveAll({ name: title, cards, questions, notes, fileName })
       const parts = [
         made.cards.length ? 'flashcards' : '',
         made.questions.length ? 'questions' : '',
@@ -432,7 +449,7 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
             size="sm"
             onClick={() => {
               setOverride(true)
-              if (!review) void autoImport(text, deckName)
+              if (!review) void autoImport(text, deckName, file?.name ?? '')
             }}
           >
             It is study material — use it anyway

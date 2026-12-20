@@ -1590,3 +1590,124 @@ textarea {
   flex: none;
   margin-top: 3px;
 }
+
+/* ---- Progress charts (hand-drawn SVG) ---- */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.stat-tile strong {
+  font-size: 1.25rem;
+}
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.chart-box {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+}
+.chart-box figcaption {
+  margin-bottom: 8px;
+}
+.chart-empty {
+  margin: 24px 0;
+  text-align: center;
+}
+.chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.chart-svg.heat {
+  max-height: 150px;
+}
+.ch-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.ch-axis {
+  fill: var(--muted);
+  font-size: 10.5px;
+}
+.ch-bar {
+  fill: var(--primary);
+}
+.ch-bar:hover {
+  fill: var(--accent);
+}
+.ch-line {
+  stroke: var(--primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.ch-dot {
+  fill: var(--surface);
+  stroke: var(--primary);
+  stroke-width: 2;
+}
+.ch-ring {
+  stroke: var(--surface-2);
+}
+.ch-center {
+  fill: var(--text);
+  font-size: 18px;
+  font-weight: 700;
+}
+.donut-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.donut-svg {
+  width: 130px;
+  height: 130px;
+  flex: none;
+}
+.legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 6px;
+}
+.heat-0 {
+  fill: var(--surface-2);
+}
+.heat-1 {
+  fill: color-mix(in srgb, var(--primary) 25%, var(--surface-2));
+}
+.heat-2 {
+  fill: color-mix(in srgb, var(--primary) 50%, var(--surface-2));
+}
+.heat-3 {
+  fill: color-mix(in srgb, var(--primary) 75%, var(--surface-2));
+}
+.heat-4 {
+  fill: var(--primary);
+}

@@ -1,7 +1,10 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import SubjectPopup from '../../components/common/SubjectPopup'
 import ImportDocument from './ImportDocument'
-import SubjectBar, { SubjectGate } from './SubjectBar'
+import SubjectBar from './SubjectBar'
+import Button from '../../components/common/Button'
+import Card from '../../components/common/Card'
 import { useAuth } from '../../hooks/useAuth'
 import { subjectService } from '../../services/subjectService'
 import StudyHub from './StudyHub'
@@ -19,6 +22,7 @@ const TABS = [
 export default function StudyTools() {
   // /app/study-tools?tab=focus opens the Focus sessions tab directly (used by the sidebar and Dashboard).
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   // Older links (?tab=focus, quizzes, notes) now open the combined Study tab.
   const asked = params.get('tab')
   const wanted = TABS.find(
@@ -66,18 +70,32 @@ export default function StudyTools() {
       /* ignore */
     }
   }
+  const [askSubject, setAskSubject] = useState(true) // the "create a subject first" pop-up
   const [version, setVersion] = useState(0) // bumps after older items are moved into the subject
 
-  // No subject yet: nothing to study or import until one is created.
+  // No subject yet: nothing to study or import until one is created, so a pop-up asks for one first.
   if (subjects.length === 0)
     return (
       <div className="grid study-page">
-        <SubjectGate
-          onCreated={(s) => {
-            setSubjects(subjectService.list(userId))
-            pickSubject(s.id)
-          }}
-        />
+        <Card title="Create a subject to begin">
+          <p>
+            Flashcards, quizzes, notes and study paths are made from the documents you import into a
+            subject, so there is nothing to study until you create one.
+          </p>
+          <Button variant="primary" onClick={() => setAskSubject(true)}>
+            Create a subject
+          </Button>
+        </Card>
+        {askSubject && (
+          <SubjectPopup
+            closeLabel="Back to dashboard"
+            onClose={() => navigate('/app')}
+            onCreated={(s) => {
+              setSubjects(subjectService.list(userId))
+              pickSubject(s.id)
+            }}
+          />
+        )}
       </div>
     )
 

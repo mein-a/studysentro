@@ -16,6 +16,7 @@ import { taskService } from '../../services/taskService'
 import { auditStudyMethod } from '../../utils/audit'
 import { retentionSummary } from '../../utils/retention'
 import { buildPlan } from '../../utils/scheduler'
+import ProgressCharts from './ProgressCharts'
 
 /** Colour class for a 0-100 score. */
 const tone = (score: number) => (score >= 75 ? 'good' : score >= 50 ? 'mid' : 'low')
@@ -95,12 +96,12 @@ export default function Progress() {
     setAdded(true)
   }
 
-  const maxAnswered = Math.max(1, ...retention.trend.map((t) => t.answered))
   const nothingYet = cards.length === 0 && reviews.length === 0
   const nonTaskItems = plan.items.filter((i) => i.kind !== 'task').length
 
   return (
     <div className="grid study-page">
+      <ProgressCharts />
       <Card title="Retention score">
         {nothingYet ? (
           <EmptyState
@@ -160,22 +161,6 @@ export default function Progress() {
               </>
             )}
 
-            <h3>Answers in the last 14 days</h3>
-            <div className="trend" role="img" aria-label="Answers per day for the last 14 days">
-              {retention.trend.map((t) => (
-                <div
-                  key={t.day}
-                  className="trend-col"
-                  title={`${t.day}: ${t.answered} answers${t.accuracy !== null ? `, ${t.accuracy}% right` : ''}`}
-                >
-                  <div
-                    className="trend-bar"
-                    style={{ height: `${(t.answered / maxAnswered) * 100}%` }}
-                  />
-                  <span className="small muted">{t.day.slice(8)}</span>
-                </div>
-              ))}
-            </div>
             <p className="small muted">
               How it works: each card's recall chance falls over time (90% on its due date) and
               resets when you review it. It is an estimate, not a test result.

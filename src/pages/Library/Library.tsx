@@ -1,13 +1,16 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import Card from '../../components/common/Card'
 import Button from '../../components/common/Button'
 import Input from '../../components/common/Input'
 import Modal from '../../components/common/Modal'
+import SubjectPopup from '../../components/common/SubjectPopup'
 import SearchBar from '../../components/common/SearchBar'
 import EmptyState from '../../components/feedback/EmptyState'
 import ErrorMessage from '../../components/feedback/ErrorMessage'
 import { useAuth } from '../../hooks/useAuth'
 import { subjectService } from '../../services/subjectService'
+import { cardService, deckService, noteService, questionService } from '../../services/studyService'
 import { resourceService } from '../../services/resourceService'
 import type { Subject } from '../../types/subject'
 import type { Resource } from '../../types/resource'
@@ -57,8 +60,23 @@ export default function Library() {
   })
   // Validation messages for the form fields.
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
-  // A hidden file input that the Import Document button clicks for us.
-  const fileRef = useRef<HTMLInputElement>(null)
+  // The "create a subject first" pop-up: open when there is no subject yet.
+  const [askSubject, setAskSubject] = useState(() => subjectService.list(uid).length === 0)
+  const navigate = useNavigate()
+  /**
+   * Opens the Study Session on a subject (the same subjects are used there). With no subject yet, the
+   * "create a subject first" pop-up opens instead.
+   */
+  const goStudy = (tab: 'study' | 'import', subjectId = '') => {
+    const id = subjectId || filter || subjects[0]?.id
+    if (!id) return setAskSubject(true)
+    try {
+      localStorage.setItem(`ss.activeSubject.${uid}`, id)
+    } catch {
+      /* ignore */
+    }
+    navigate(`/app/study-tools?tab=${tab}`)
+  }
   /** The label shown on a document card, e.g. "PDF Document" or "Link". */
   const kind = (r: Resource) =>
     r.type === 'link'
@@ -68,22 +86,6 @@ export default function Library() {
         : /\.pdf$/i.test(r.location)
           ? 'PDF Document'
           : 'Study Material'
-  // Only the file name is recorded for now; the file itself is not uploaded until storage is connected.
-  /** A file was chosen: open the resource form pre-filled with its name so the user picks a subject. */
-  const onImport = (e: ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0]
-    e.target.value = ''
-    if (!f) return
-    setFieldErrors({})
-    setResourceForm({
-      title: f.name.replace(/\.[^.]+$/, ''),
-      description: '',
-      type: 'file',
-      location: f.name,
-      subjectId: filter,
-    })
-    setResourceDialog('new')
-  }
   /** Re-reads subjects and resources after a change so the page updates. */
   const reload = () => {
     setSubjects(subjectService.list(uid))
@@ -188,7 +190,7 @@ export default function Library() {
         {subjects.length === 0 ? (
           <EmptyState
             title="No subjects yet"
-            text="Subjects group your resources, tasks and study tools."
+            text="Subjects group your resources, tasks and study tools. Create one to begin."
           />
         ) : (
           <div className="grid g3">
@@ -197,9 +199,27 @@ export default function Library() {
                 <h3>{s.name}</h3>
                 <p className="small muted">{s.description || 'No description'}</p>
                 <p className="small">
-                  {resources.filter((r) => r.subjectId === s.id).length} resources
+                  {resources.filter((r) => r.subjectId === s.id).length} resources ·{' '}
+                  {
+                    cardService
+                      .list(uid)
+                      .filter((c) =>
+                        deckService
+                          .list(uid)
+                          .some((d) => d.id === c.deckId && d.subjectId === s.id),
+                      ).length
+                  }{' '}
+                  flashcards · {noteService.list(uid).filter((n) => n.subjectId === s.id).length}{' '}
+                  notes · {questionService.list(uid).filter((q) => q.subjectId === s.id).length}{' '}
+                  questions
                 </p>
                 <div className="row">
+                  <Button size="sm" variant="primary" onClick={() => goStudy('study', s.id)}>
+                    Study
+                  </Button>
+                  <Button size="sm" variant="accent" onClick={() => goStudy('import', s.id)}>
+                    Import
+                  </Button>
                   <Button
                     size="sm"
                     onClick={() => {
@@ -227,20 +247,13 @@ export default function Library() {
             <span className="muted small">
               {resources.length} file{resources.length === 1 ? '' : 's'}
             </span>
-            <input
-              ref={fileRef}
-              type="file"
-              hidden
-              accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.md"
-              onChange={onImport}
-              aria-label="Import document"
-            />
-            <Button variant="accent" size="sm" onClick={() => fileRef.current?.click()}>
+            <Button variant="accent" size="sm" onClick={() => goStudy('import')}>
               ⬆ Import Document
             </Button>
             <Button
               size="sm"
               onClick={() => {
+                if (subjects.length === 0) return setAskSubject(true)
                 setFieldErrors({})
                 setResourceForm({
                   title: '',
@@ -306,6 +319,15 @@ export default function Library() {
                   {r.description ? ` · ${r.description}` : ''}
                 </span>
                 <div className="row" style={{ marginTop: 6 }}>
+                  {r.type === 'file' && (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() => goStudy('study', r.subjectId)}
+                    >
+                      Study
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     onClick={() => {
@@ -339,6 +361,16 @@ export default function Library() {
           </div>
         )}
       </Card>
+      {/* Shown when there is no subject yet */}
+      {askSubject && subjects.length === 0 && (
+        <SubjectPopup
+          onClose={() => setAskSubject(false)}
+          onCreated={() => {
+            reload()
+            setAskSubject(false)
+          }}
+        />
+      )}
       {/* Pop-up form for adding or editing a subject */}
       {subjectDialog && (
         <Modal
