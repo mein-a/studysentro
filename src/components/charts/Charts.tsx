@@ -319,3 +319,60 @@ export function HBars({
     </div>
   )
 }
+
+/** A radar (spider) chart: one spoke per habit, the further out the better (0-100). null counts as 0. */
+export function Radar({
+  axes,
+  summary,
+}: {
+  axes: { label: string; value: number | null }[]
+  summary: string
+}) {
+  const S = 260
+  const c = S / 2
+  const R = 78
+  const n = axes.length
+  const pt = (i: number, r: number) => {
+    const a = (Math.PI * 2 * i) / n - Math.PI / 2
+    return [c + Math.cos(a) * r, c + Math.sin(a) * r] as const
+  }
+  const ring = (f: number) => axes.map((_, i) => pt(i, R * f).join(',')).join(' ')
+  return (
+    <svg
+      viewBox={`-50 0 ${S + 100} ${S}`}
+      className="chart-svg radar"
+      role="img"
+      aria-label={summary}
+    >
+      {[0.25, 0.5, 0.75, 1].map((f) => (
+        <polygon key={f} points={ring(f)} className="ch-grid" fill="none" />
+      ))}
+      {axes.map((_, i) => (
+        <line key={i} x1={c} y1={c} x2={pt(i, R)[0]} y2={pt(i, R)[1]} className="ch-grid" />
+      ))}
+      <polygon
+        points={axes.map((a, i) => pt(i, (R * (a.value ?? 0)) / 100).join(',')).join(' ')}
+        className="radar-area"
+      />
+      {axes.map((a, i) => {
+        const [x, y] = pt(i, (R * (a.value ?? 0)) / 100)
+        const [lx, ly] = pt(i, R + 16)
+        return (
+          <g key={a.label}>
+            <circle cx={x} cy={y} r={3.5} className="ch-dot">
+              <title>{`${a.label}: ${a.value === null ? 'not enough data' : a.value + '/100'}`}</title>
+            </circle>
+            <text
+              x={lx}
+              y={ly + 3}
+              textAnchor={lx < c - 4 ? 'end' : lx > c + 4 ? 'start' : 'middle'}
+              className="ch-axis"
+            >
+              {a.label}
+            </text>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}

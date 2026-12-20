@@ -13,7 +13,10 @@ const WINDOW_DAYS = 14
 
 export interface AuditItem {
   id: string
-  label: string
+  label: string // plain-language name
+  meaning: string // what this habit is and why it matters, in one sentence
+  goal: string // what a good result looks like
+  unlock: string // what to do when there is not enough activity to judge it
   score: number | null // 0-100, or null when there is not enough activity to judge
   finding: string // what the activity shows
   advice: string // what to do about it
@@ -51,7 +54,10 @@ export function auditStudyMethod(
     testingMinutes + notesMinutes > 0 ? testingMinutes / (testingMinutes + notesMinutes) : null
   items.push({
     id: 'retrieval',
-    label: 'Retrieval practice',
+    label: 'Testing yourself',
+    meaning: 'Quizzing yourself from memory teaches you far more than reading the notes again.',
+    goal: 'Goal: at least half of your study time spent on flashcards and quizzes.',
+    unlock: 'Answer some flashcards or quiz questions to see this.',
     score: share === null ? null : clamp((share / 0.5) * 100),
     finding:
       share === null
@@ -75,7 +81,11 @@ export function auditStudyMethod(
   const spaced = repeated.filter(([, d]) => d.size >= 2).length
   items.push({
     id: 'spacing',
-    label: 'Spacing (not cramming)',
+    label: 'Spreading it out',
+    meaning:
+      'Reviewing the same card on different days makes it stick longer than cramming it all at once.',
+    goal: 'Goal: most cards you repeat are reviewed on at least two different days.',
+    unlock: 'Review at least 5 cards on two or more different days to see this.',
     score: repeated.length >= 5 ? clamp((spaced / repeated.length) * 100) : null,
     finding:
       repeated.length >= 5
@@ -99,7 +109,11 @@ export function auditStudyMethod(
   const decksUsed = new Set(ordered.map((r) => r.deckId)).size
   items.push({
     id: 'interleaving',
-    label: 'Interleaving',
+    label: 'Mixing topics',
+    meaning:
+      'Switching between decks or topics while you practise feels harder, but you remember and apply it better.',
+    goal: 'Goal: about half of your answers switch to a different deck than the one before.',
+    unlock: 'Practise from two or more decks (try Smart review) to see this.',
     score: pairs >= 10 && decksUsed >= 2 ? clamp((switches / pairs / 0.5) * 100) : null,
     finding:
       pairs >= 10 && decksUsed >= 2
@@ -115,7 +129,10 @@ export function auditStudyMethod(
   // 4. Consistency: how many of the last 14 days had studying.
   items.push({
     id: 'consistency',
-    label: 'Consistency',
+    label: 'Studying regularly',
+    meaning: 'Short sessions on many days beat one long session.',
+    goal: `Goal: study on at least 10 of the last ${WINDOW_DAYS} days.`,
+    unlock: 'Study on a few days to see this.',
     score: clamp((days.size / 10) * 100),
     finding: `You studied on ${days.size} of the last ${WINDOW_DAYS} days.`,
     advice:
@@ -129,7 +146,11 @@ export function auditStudyMethod(
     : null
   items.push({
     id: 'focus',
-    label: 'Focus',
+    label: 'Staying focused',
+    meaning:
+      'Every time you leave the page during a focus session, your attention and memory suffer.',
+    goal: 'Goal: no more than one interruption per focus session.',
+    unlock: 'Finish a focus session to see this.',
     score: avgInterrupts === null ? null : clamp(100 - avgInterrupts * 25),
     finding:
       avgInterrupts === null
@@ -145,7 +166,11 @@ export function auditStudyMethod(
     recent.length >= 10 ? recent.filter((r) => r.correct).length / recent.length : null
   items.push({
     id: 'accuracy',
-    label: 'Challenge level',
+    label: 'Right difficulty',
+    meaning:
+      'Practice works best when it is hard enough that you get some wrong, but not so hard that you give up.',
+    goal: 'Goal: 70% to 90% of your answers right.',
+    unlock: 'Answer at least 10 questions or cards to see this.',
     score:
       accuracy === null
         ? null

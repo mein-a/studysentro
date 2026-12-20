@@ -1711,3 +1711,66 @@ textarea {
 .heat-4 {
   fill: var(--primary);
 }
+
+/* ---- Study habits check-up ---- */
+.audit-top {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.audit-item {
+  border: 1px solid var(--line);
+  border-left-width: 4px;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.audit-item.good {
+  border-left-color: var(--ok);
+}
+.audit-item.mid {
+  border-left-color: var(--accent);
+}
+.audit-item.low {
+  border-left-color: var(--danger);
+}
+.audit-item.na {
+  border-left-color: var(--line);
+}
+.audit-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.audit-pill {
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+.audit-pill.good {
+  color: var(--ok);
+}
+.audit-pill.mid {
+  color: var(--accent-text);
+}
+.audit-pill.low {
+  color: var(--danger);
+}
+
+/* ---- Study habits radar ---- */
+.audit-radar {
+  width: 340px;
+  max-width: 100%;
+  margin-left: auto;
+}
+.radar-area {
+  fill: color-mix(in srgb, var(--primary) 28%, transparent);
+  stroke: var(--primary);
+  stroke-width: 2;
+}

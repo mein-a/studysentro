@@ -16,10 +16,29 @@ import { taskService } from '../../services/taskService'
 import { auditStudyMethod } from '../../utils/audit'
 import { retentionSummary } from '../../utils/retention'
 import { buildPlan } from '../../utils/scheduler'
+import { Radar } from '../../components/charts/Charts'
 import ProgressCharts from './ProgressCharts'
 
 /** Colour class for a 0-100 score. */
 const tone = (score: number) => (score >= 75 ? 'good' : score >= 50 ? 'mid' : 'low')
+
+/** Plain-language status of an audit score. */
+const status = (score: number | null) =>
+  score === null
+    ? { cls: 'na', icon: '…', word: 'Not enough data yet' }
+    : score >= 75
+      ? { cls: 'good', icon: '✓', word: 'Going well' }
+      : score >= 50
+        ? { cls: 'mid', icon: '!', word: 'Could be better' }
+        : { cls: 'low', icon: '✗', word: 'Needs work' }
+
+/** One sentence about the overall check-up score. */
+const overallWord = (n: number) =>
+  n >= 75
+    ? 'Your study habits are strong.'
+    : n >= 50
+      ? 'Your habits are decent.'
+      : 'Your habits need work.'
 
 /** One horizontal bar (a deck's score, an audit item). */
 function Bar({ value, label, note }: { value: number | null; label: string; note?: string }) {
@@ -96,6 +115,9 @@ export default function Progress() {
     setAdded(true)
   }
 
+  const scoredItems = audit.items.filter((i) => i.score !== null)
+  const best = [...scoredItems].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0]
+  const worst = [...scoredItems].sort((a, b) => (a.score ?? 0) - (b.score ?? 0))[0]
   const nothingYet = cards.length === 0 && reviews.length === 0
   const nonTaskItems = plan.items.filter((i) => i.kind !== 'task').length
 
@@ -238,19 +260,86 @@ export default function Progress() {
         </p>
       </Card>
 
-      <Card title="Study method audit">
+      <Card title="Study habits check-up">
         <p className="small muted">
-          How your last 14 days of studying compare with what research recommends
-          {audit.overall !== null && <strong> · overall {audit.overall}/100</strong>}. It only sees
-          studying done in StudySentro.
+          Six habits that research links to better learning, checked against your last 14 days in
+          StudySentro. It cannot see studying you do elsewhere, and it is guidance, not a grade.
         </p>
-        {audit.items.map((i) => (
-          <div key={i.id} style={{ marginBottom: 14 }}>
-            <Bar label={i.label} value={i.score} note={i.finding} />
-            {i.score !== null && i.score < 75 && <div className="small">{i.advice}</div>}
-            <div className="small muted">Based on: {i.source}</div>
+        {audit.overall === null ? (
+          <p>
+            Not enough activity yet. Answer some flashcards or quiz questions and finish a focus
+            session, then come back.
+          </p>
+        ) : (
+          <div className="audit-top">
+            <div className={`score-ring ${tone(audit.overall)}`}>
+              <strong>{audit.overall}</strong>
+              <span className="small muted">out of 100</span>
+            </div>
+            <div style={{ flex: 1, minWidth: 220 }}>
+              <p style={{ marginTop: 0 }}>
+                <strong>{overallWord(audit.overall)}</strong>{' '}
+                {best && best.score !== null && best.score >= 75
+                  ? `Your strongest habit is ${best.label.toLowerCase()}. `
+                  : ''}
+                {worst && worst.score !== null && worst.score < 75
+                  ? `Work on ${worst.label.toLowerCase()} first: ${worst.advice}`
+                  : 'Keep studying the way you are.'}
+              </p>
+            </div>
+            <div className="audit-radar">
+              <Radar
+                axes={audit.items.map((i) => ({ label: i.label, value: i.score }))}
+                summary={`Radar of six study habits: ${audit.items
+                  .map((i) => `${i.label} ${i.score ?? 'no data'}`)
+                  .join(', ')}.`}
+              />
+            </div>
           </div>
-        ))}
+        )}
+        {audit.items.map((i) => {
+          const st = status(i.score)
+          return (
+            <div key={i.id} className={`audit-item ${st.cls}`}>
+              <div className="audit-head">
+                <strong>{i.label}</strong>
+                <span className={`audit-pill ${st.cls}`}>
+                  {st.icon} {st.word}
+                  {i.score !== null && ` · ${i.score}/100`}
+                </span>
+              </div>
+              <div
+                className="bar-track"
+                role="img"
+                aria-label={`${i.label}: ${i.score === null ? 'not enough data' : i.score + ' out of 100'}`}
+              >
+                {i.score !== null && (
+                  <div
+                    className={`bar-fill ${tone(i.score)}`}
+                    style={{ width: `${Math.max(2, i.score)}%` }}
+                  />
+                )}
+              </div>
+              <p className="small" style={{ margin: '4px 0' }}>
+                {i.meaning}
+              </p>
+              <p className="small" style={{ margin: '4px 0' }}>
+                <strong>Your numbers:</strong> {i.finding}
+              </p>
+              <p className="small muted" style={{ margin: '4px 0' }}>
+                {i.goal}
+              </p>
+              <p className="small" style={{ margin: '4px 0' }}>
+                <strong>Next step:</strong>{' '}
+                {i.score === null ? i.unlock : i.score < 75 ? i.advice : 'Keep doing this.'}
+              </p>
+              <details className="small muted">
+                <summary>Why this matters (research)</summary>
+                {i.source}
+              </details>
+            </div>
+          )
+        })}
       </Card>
     </div>
   )
