@@ -33,6 +33,59 @@ interface Props {
   onOpen: (tab: 'flashcards' | 'quizzes' | 'notes', deckId: string) => void
 }
 
+/** Runs one job and reports success or failure instead of throwing. */
+const settle = <T,>(job: () => Promise<T>): Promise<PromiseSettledResult<T>> =>
+  job().then(
+    (value) => ({ status: 'fulfilled', value }) as const,
+    (reason) => ({ status: 'rejected', reason }) as const,
+  )
+
+interface AiResult {
+  cards: GeneratedCard[]
+  questions: QuestionDraft[]
+  notes: string
+}
+
+/**
+ * Asks the active AI (cloud or in-browser) for questions, flashcards and notes. The browser model does one
+ * job at a time; the cloud runs them together. A part that fails comes back empty (and `failed` says why)
+ * so the caller can use the rule-based tools for it.
+ */
+async function runAi(title: string, text: string): Promise<{ ai: AiResult; failed: string }> {
+  const questionsJob = () => aiQuestions(title, text, 12)
+  const cardsJob = () => aiCards(title, text, 16)
+  const notesJob = () => aiNotes(title, text)
+  let q, c, n
+  if (activeProvider() === 'browser') {
+    q = await settle(questionsJob)
+    c = await settle(cardsJob)
+    n = await settle(notesJob)
+  } else {
+    ;[q, c, n] = await Promise.all([settle(questionsJob), settle(cardsJob), settle(notesJob)])
+  }
+  const bad = [q, c, n].find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined
+  return {
+    failed: bad ? String(bad.reason?.message ?? 'unknown error') : '',
+    ai: {
+      questions: q.status === 'fulfilled' ? q.value : [],
+      cards:
+        c.status === 'fulfilled'
+          ? c.value.map((x) => ({ front: x.front, back: x.back, kind: 'term' as const }))
+          : [],
+      notes: n.status === 'fulfilled' ? n.value : '',
+    },
+  }
+}
+
+/** The rule-based note: key points, the text divided into topics, and any tables found. */
+function ruleNotes(text: string, title: string): string {
+  const tables = makeTables(text)
+  return (
+    `## Key points\n${makeSummary(text, 6)}\n\n${toTopicMarkdown(text, title)}` +
+    (tables.length ? `\n\n## Tables\n${tables.join('\n\n')}` : '')
+  )
+}
+
 /** Human-readable name for how the text was read. */
 const METHOD_LABEL: Record<ReadResult['method'], string> = {
   text: 'a text file',
@@ -63,12 +116,19 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
   const [deckName, setDeckName] = useState('')
   const [saveNote, setSaveNote] = useState(true)
   const [createdDeckId, setCreatedDeckId] = useState('')
-  // Result of "Generate with AI" (null = not used; the rule-based drafts are shown instead).
-  const [ai, setAi] = useState<{
-    cards: GeneratedCard[]
-    questions: QuestionDraft[]
-    notes: string
+  const [auto, setAuto] = useState(false) // automatic import is running
+  const [autoMsg, setAutoMsg] = useState('')
+  // "Review before saving" keeps the old step-by-step flow; off (default) saves everything automatically.
+  const [review, setReview] = useState(() => localStorage.getItem('ss.importReview') === '1')
+  const [result, setResult] = useState<{
+    cards: number
+    questions: number
+    topics: number
+    source: string
+    note: string
   } | null>(null)
+  // Result of "Generate with AI" (null = not used; the rule-based drafts are shown instead).
+  const [ai, setAi] = useState<AiResult | null>(null)
   const [aiBusy, setAiBusy] = useState(false)
   const [aiNote, setAiNote] = useState('') // what happened with the AI (shown under the button)
   const [skippedQ, setSkippedQ] = useState<Set<string>>(new Set()) // prompts of unticked questions
@@ -104,39 +164,13 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
     setAiNote('')
     const title = deckName.trim() || file?.name || 'Notes'
     const provider = providerLabel()
-    /** Runs one job and reports success or failure instead of throwing. */
-    const settle = <T,>(job: () => Promise<T>): Promise<PromiseSettledResult<T>> =>
-      job().then(
-        (value) => ({ status: 'fulfilled', value }) as const,
-        (reason) => ({ status: 'rejected', reason }) as const,
-      )
-    const questionsJob = () => aiQuestions(title, text, 12)
-    const cardsJob = () => aiCards(title, text, 16)
-    const notesJob = () => aiNotes(title, text)
-    let q, c, n
-    if (activeProvider() === 'browser') {
-      // The browser model does one job at a time.
-      q = await settle(questionsJob)
-      c = await settle(cardsJob)
-      n = await settle(notesJob)
-    } else {
-      ;[q, c, n] = await Promise.all([settle(questionsJob), settle(cardsJob), settle(notesJob)])
-    }
-    const failed = [q, c, n].find((r) => r.status === 'rejected') as
-      PromiseRejectedResult | undefined
-    setAi({
-      questions: q.status === 'fulfilled' ? q.value : [],
-      cards:
-        c.status === 'fulfilled'
-          ? c.value.map((x) => ({ front: x.front, back: x.back, kind: 'term' as const }))
-          : [],
-      notes: n.status === 'fulfilled' ? n.value : '',
-    })
+    const { ai: result, failed } = await runAi(title, text)
+    setAi(result)
     setSkipped(new Set())
     setSkippedQ(new Set())
     setAiNote(
       failed
-        ? `Part of the AI request failed (${failed.reason?.message ?? 'unknown error'}). Those parts use the rule-based tools instead.`
+        ? `Part of the AI request failed (${failed}). Those parts use the rule-based tools instead.`
         : `Written by the ${provider}. Read them through and untick anything wrong.`,
     )
     setAiBusy(false)
@@ -150,6 +184,7 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
     setOverride(false)
     setSkipped(new Set())
     setCreatedDeckId('')
+    setResult(null)
     setAi(null)
     setAiNote('')
     setSkippedQ(new Set())
@@ -164,7 +199,17 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
           .replace(/[ \t]+\n/g, '\n')
           .trim(),
       )
-      setDeckName(chosen.name.replace(/\.[^.]+$/, ''))
+      const name = chosen.name.replace(/\.[^.]+$/, '')
+      setDeckName(name)
+      const cleaned = cleanBullets(read.text)
+        .replace(/\r/g, '')
+        .replace(/[ \t]+\n/g, '\n')
+        .trim()
+      // A study document is imported automatically; anything else shows the rejection below.
+      if (!review && checkLearningMaterial(cleaned, read.confidence).ok) {
+        setBusy(false)
+        await autoImport(cleaned, name)
+      }
     } catch (e) {
       setError((e as Error).message || 'Could not read that file.')
     } finally {
@@ -173,57 +218,124 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
     }
   }
 
-  /** Creates the deck from the ticked cards, plus a note if chosen. */
+  /** Saves a deck, its flashcards, quiz questions and (optionally) a note into the current subject. */
+  const saveAll = (content: {
+    name: string
+    cards: GeneratedCard[]
+    questions: QuestionDraft[]
+    notes: string // '' = no note
+  }) => {
+    const deck = deckService.add(userId, {
+      name: content.name,
+      subjectId,
+      createdAt: new Date().toISOString(),
+    })
+    content.cards.forEach((c) =>
+      cardService.add(userId, {
+        deckId: deck.id,
+        front: c.front,
+        back: c.back,
+        ...newCardFields(),
+      }),
+    )
+    let noteId = ''
+    if (content.notes) {
+      noteId = noteService.add(userId, {
+        title: content.name,
+        subjectId,
+        body: content.notes,
+        createdAt: new Date().toISOString(),
+      }).id
+    }
+    // The question bank: complete questions with four choices, kept apart from the flashcards.
+    content.questions.forEach((q) =>
+      questionService.add(userId, {
+        ...q,
+        subjectId,
+        deckId: deck.id,
+        noteId,
+        createdAt: new Date().toISOString(),
+      }),
+    )
+    return deck.id
+  }
+
+  /** Creates the deck from the ticked cards, plus a note if chosen (the review-first path). */
   const createDeck = () => {
     if (!deckName.trim()) return setError('Give the deck a name.')
     if (kept.length === 0) return setError('Tick at least one card to keep.')
     try {
-      const deck = deckService.add(userId, {
-        name: deckName.trim(),
-        subjectId,
-        createdAt: new Date().toISOString(),
+      // AI notes already have headings, bullets, tables and diagrams; otherwise use the rule-based note.
+      const notes = saveNote ? ai?.notes || ruleNotes(text, deckName.trim() || 'Notes') : ''
+      setResult({
+        cards: kept.length,
+        questions: keptQuestions.length,
+        topics: topics.length,
+        source: ai ? providerLabel() : 'rule-based tools',
+        note: '',
       })
-      kept.forEach((c) =>
-        cardService.add(userId, {
-          deckId: deck.id,
-          front: c.front,
-          back: c.back,
-          ...newCardFields(),
-        }),
+      setCreatedDeckId(
+        saveAll({ name: deckName.trim(), cards: kept, questions: keptQuestions, notes }),
       )
-      let noteId = ''
-      if (saveNote) {
-        // AI notes already have headings, bullets, tables and diagrams. Rule-based notes are divided into
-        // topics ("## Topic" headings), with the tables found in the text added at the end.
-        let body = ai?.notes
-        if (!body) {
-          const keyPoints = `## Key points\n${makeSummary(text, 6)}`
-          const tables = makeTables(text)
-          body =
-            `${keyPoints}\n\n${toTopicMarkdown(text, deckName.trim() || 'Notes')}` +
-            (tables.length ? `\n\n## Tables\n${tables.join('\n\n')}` : '')
-        }
-        noteId = noteService.add(userId, {
-          title: deckName.trim(),
-          subjectId,
-          body,
-          createdAt: new Date().toISOString(),
-        }).id
-      }
-      // The question bank: complete questions with four choices, kept apart from the flashcards.
-      keptQuestions.forEach((q) =>
-        questionService.add(userId, {
-          ...q,
-          subjectId,
-          deckId: deck.id,
-          noteId,
-          createdAt: new Date().toISOString(),
-        }),
-      )
-      setCreatedDeckId(deck.id)
       setError('')
     } catch (e) {
       setError((e as Error).message)
+    }
+  }
+
+  /**
+   * Automatic import: writes the cards, questions and notes with the AI (when one is on) and saves them
+   * straight into the subject. Any part the AI could not write is made by the rule-based tools instead.
+   */
+  const autoImport = async (body: string, name: string) => {
+    setAuto(true)
+    setError('')
+    try {
+      const title = name.trim() || 'Notes'
+      const usingAi = aiAvailable()
+      const provider = providerLabel()
+      let made: AiResult = { cards: [], questions: [], notes: '' }
+      let failed = ''
+      if (usingAi) {
+        if (activeProvider() === 'browser') setAutoMsg('Loading the in-browser AI, then writing…')
+        else setAutoMsg('AI is writing your flashcards, questions and notes…')
+        const r = await runAi(title, body)
+        made = r.ai
+        failed = r.failed
+      }
+      setAutoMsg('Saving into your subject…')
+      const cards = made.cards.length ? made.cards : makeFlashcardSet(body)
+      const questions = made.questions.length ? made.questions : makeRuleQuestions(body, title)
+      const notes = made.notes || ruleNotes(body, title)
+      if (cards.length === 0 && questions.length === 0 && !notes)
+        throw new Error('Nothing usable could be made from this text.')
+      const deckId = saveAll({ name: title, cards, questions, notes })
+      const parts = [
+        made.cards.length ? 'flashcards' : '',
+        made.questions.length ? 'questions' : '',
+        made.notes ? 'notes' : '',
+      ].filter(Boolean)
+      setResult({
+        cards: cards.length,
+        questions: questions.length,
+        topics: splitIntoTopics(body, title).length,
+        source: !usingAi
+          ? 'rule-based tools'
+          : parts.length === 3
+            ? provider
+            : parts.length
+              ? `${provider} (${parts.join(', ')}) and rule-based tools for the rest`
+              : 'rule-based tools',
+        note: failed
+          ? `The AI could not write everything (${failed}), so the rules filled the gaps.`
+          : '',
+      })
+      setCreatedDeckId(deckId)
+    } catch (e) {
+      setError((e as Error).message || 'Automatic import failed.')
+    } finally {
+      setAuto(false)
+      setAutoMsg('')
     }
   }
 
@@ -240,6 +352,19 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
           connection), or use the built-in rule-based tools, which are not AI. Handwriting is read
           less accurately than print, so check the text and cards before keeping them.
         </p>
+        <label className="small" style={{ display: 'block', margin: '8px 0' }}>
+          <input
+            type="checkbox"
+            checked={review}
+            onChange={(e) => {
+              setReview(e.target.checked)
+              localStorage.setItem('ss.importReview', e.target.checked ? '1' : '0')
+            }}
+          />{' '}
+          Let me review the cards and questions before saving (otherwise a study document is saved
+          into this subject automatically
+          {aiAvailable() ? `, written by the ${providerLabel()}` : ''})
+        </label>
         <input
           ref={fileRef}
           type="file"
@@ -250,6 +375,12 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
         <Button variant="accent" disabled={busy} onClick={() => fileRef.current?.click()}>
           {busy ? 'Reading…' : 'Choose file or photo'}
         </Button>
+        {auto && (
+          <div style={{ marginTop: 12 }} role="status">
+            <progress style={{ width: '100%' }} />
+            <div className="small muted">{autoMsg}</div>
+          </div>
+        )}
         {busy && (
           <div style={{ marginTop: 12 }} role="status">
             <progress value={progress.fraction} max={1} style={{ width: '100%' }} />
@@ -286,7 +417,7 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
         </Card>
       )}
 
-      {file && verdict && !verdict.ok && !override && !createdDeckId && (
+      {file && verdict && !verdict.ok && !override && !createdDeckId && !auto && (
         <Card title="Document rejected">
           <p role="alert">
             <strong>{file.name}</strong> doesn't look like study material, so no cards were made.
@@ -300,13 +431,19 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
             The check counts study-style wording, definitions and headings. It can be wrong, so if
             this is real study material you can correct the text above or use it anyway.
           </p>
-          <Button size="sm" onClick={() => setOverride(true)}>
+          <Button
+            size="sm"
+            onClick={() => {
+              setOverride(true)
+              if (!review) void autoImport(text, deckName)
+            }}
+          >
             It is study material — use it anyway
           </Button>
         </Card>
       )}
 
-      {accepted && !createdDeckId && (
+      {accepted && !createdDeckId && !auto && (review || !verdict?.ok) && (
         <Card title={verdict?.ok ? 'Looks like study material' : 'Using it anyway'}>
           <p className="small muted">
             {drafts.length} cards suggested ({kept.length} ticked). Untick any you don't want.
@@ -460,19 +597,25 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
 
       {createdDeckId && (
         <Card title="Saved">
-          <p>Your deck is ready{saveNote ? ' and the note is saved' : ''}. What next?</p>
+          <p>
+            Added to{' '}
+            <strong>{subjects.find((x) => x.id === subjectId)?.name ?? 'your subject'}</strong>:{' '}
+            {result?.cards ?? 0} flashcards, {result?.questions ?? 0} quiz questions and a note
+            divided into {result?.topics ?? 0} topics (the study path). Written by{' '}
+            {result?.source ?? 'the rule-based tools'}.
+          </p>
+          {result?.note && <p className="small muted">{result.note}</p>}
+          <p className="small muted">
+            Open the note to read it, or edit or delete any card or question in the Study tab.
+          </p>
           <div className="row">
             <Button variant="primary" onClick={() => onOpen('flashcards', createdDeckId)}>
               Study flashcards
             </Button>
-            <Button
-              variant="accent"
-              disabled={!quizReady}
-              onClick={() => onOpen('quizzes', createdDeckId)}
-            >
+            <Button variant="accent" onClick={() => onOpen('quizzes', createdDeckId)}>
               Take a quiz
             </Button>
-            {saveNote && <Button onClick={() => onOpen('notes', createdDeckId)}>View notes</Button>}
+            <Button onClick={() => onOpen('notes', createdDeckId)}>View notes</Button>
           </div>
         </Card>
       )}

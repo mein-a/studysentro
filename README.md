@@ -129,3 +129,9 @@ scripts/        copy-ocr-assets.mjs
 ## AI source (cloud, browser or none)
 - Settings › AI source chooses where AI work is done: cloud (Gemini through the `study-ai` function), a model inside the browser (WebLLM + WebGPU, downloaded once and cached, `src/services/localAi.ts`), or no AI (rule-based tools).
 - Browser AI needs a recent Chrome or Edge on a computer. Small models are weaker than the cloud AI; notes from it have headings and bullets but no tables. Results are checked and anything unusable is dropped.
+
+## Automatic import
+- Choosing a file on Study Tools › Import document now does everything: it reads the file, checks that it looks like study material, then writes flashcards, quiz questions and a note (split into topics, which become the study path) with the active AI (cloud or in-browser) and saves them straight into the current subject.
+- If no AI is on, or a part fails, the rule-based tools fill that part. The summary says which source wrote what.
+- Documents that fail the study-material check are still rejected, with a "use it anyway" button.
+- Tick "Let me review…" on the import page (remembered in `ss.importReview`) to keep the old review-then-save flow.
