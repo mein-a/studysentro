@@ -8,6 +8,7 @@ import {
   aiCards,
   aiNotes,
   aiQuestions,
+  friendlyAiError,
   providerLabel,
 } from '../../services/aiService'
 import {
@@ -47,25 +48,17 @@ interface AiResult {
 }
 
 /**
- * Asks the active AI (cloud or in-browser) for questions, flashcards and notes. The browser model does one
- * job at a time; the cloud runs them together. A part that fails comes back empty (and `failed` says why)
+ * Asks the cloud AI for questions, flashcards and notes (the three jobs run together). A part that fails comes back empty (and `failed` says why)
  * so the caller can use the rule-based tools for it.
  */
 async function runAi(title: string, text: string): Promise<{ ai: AiResult; failed: string }> {
   const questionsJob = () => aiQuestions(title, text, 12)
   const cardsJob = () => aiCards(title, text, 16)
   const notesJob = () => aiNotes(title, text)
-  let q, c, n
-  if (activeProvider() === 'browser') {
-    q = await settle(questionsJob)
-    c = await settle(cardsJob)
-    n = await settle(notesJob)
-  } else {
-    ;[q, c, n] = await Promise.all([settle(questionsJob), settle(cardsJob), settle(notesJob)])
-  }
+  const [q, c, n] = await Promise.all([settle(questionsJob), settle(cardsJob), settle(notesJob)])
   const bad = [q, c, n].find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined
   return {
-    failed: bad ? String(bad.reason?.message ?? 'unknown error') : '',
+    failed: bad ? friendlyAiError(String(bad.reason?.message ?? 'unknown error')) : '',
     ai: {
       questions: q.status === 'fulfilled' ? q.value : [],
       cards:
@@ -97,8 +90,7 @@ const METHOD_LABEL: Record<ReadResult['method'], string> = {
 /**
  * Import tab: choose a document or a photo of notes (printed or handwritten), check that it looks like
  * study material, then turn it into a flashcard deck, a quiz and a note. Files that don't look like
- * learning material are rejected with the reasons. Everything happens in the browser; nothing is
- * uploaded. This is rule-based, not AI, so the student reviews the text and the cards.
+ * learning material are rejected with the reasons. Reading the file happens in the browser; only the text is sent to the AI (Gemini) when it is on. The AI is optional; the rule-based fallback is not AI.
  */
 export default function ImportDocument({ onOpen, subjectId }: Props) {
   const { user } = useAuth()
@@ -170,7 +162,7 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
     setSkippedQ(new Set())
     setAiNote(
       failed
-        ? `Part of the AI request failed (${failed}). Those parts use the rule-based tools instead.`
+        ? `Part of the AI request failed: ${failed}.`
         : `Written by the ${provider}. Read them through and untick anything wrong.`,
     )
     setAiBusy(false)
@@ -297,8 +289,7 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
       let made: AiResult = { cards: [], questions: [], notes: '' }
       let failed = ''
       if (usingAi) {
-        if (activeProvider() === 'browser') setAutoMsg('Loading the in-browser AI, then writing…')
-        else setAutoMsg('AI is writing your flashcards, questions and notes…')
+        setAutoMsg('AI is writing your flashcards, questions and notes…')
         const r = await runAi(title, body)
         made = r.ai
         failed = r.failed
@@ -352,6 +343,12 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
           connection), or use the built-in rule-based tools, which are not AI. Handwriting is read
           less accurately than print, so check the text and cards before keeping them.
         </p>
+        {aiAvailable() && (
+          <p className="small muted">
+            Privacy: when the AI is on, the text of your document is sent to Google Gemini to write
+            the cards, questions and notes. Don't import anything private.
+          </p>
+        )}
         <label className="small" style={{ display: 'block', margin: '8px 0' }}>
           <input
             type="checkbox"
@@ -476,9 +473,7 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
               <span className="small muted" style={{ flex: 1 }}>
                 {activeProvider() === 'cloud'
                   ? 'Proper questions with four plausible choices, flashcards and notes with tables and diagrams.'
-                  : activeProvider() === 'browser'
-                    ? 'Runs inside this browser: slower and simpler than the cloud AI (notes have no tables), but private and free. The first time it loads the model.'
-                    : 'No AI is on: the rule-based tools are used. You can turn on the browser AI in Settings › AI source.'}
+                  : 'No AI is on (not connected to the cloud, or switched off in Settings › AI source): the rule-based tools are used.'}
               </span>
             </div>
             {aiNote && (

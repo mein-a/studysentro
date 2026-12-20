@@ -126,9 +126,11 @@ scripts/        copy-ocr-assets.mjs
 - Study path: the subject's notes are divided into topics and shown as a Duolingo-style trail (`src/pages/StudyTools/StudyPath.tsx`).
 - Focus sessions go to full screen automatically; leaving full screen is recorded as an interruption.
 
-## AI source (cloud, browser or none)
-- Settings › AI source chooses where AI work is done: cloud (Gemini through the `study-ai` function), a model inside the browser (WebLLM + WebGPU, downloaded once and cached, `src/services/localAi.ts`), or no AI (rule-based tools).
-- Browser AI needs a recent Chrome or Edge on a computer. Small models are weaker than the cloud AI; notes from it have headings and bullets but no tables. Results are checked and anything unusable is dropped.
+## AI source (cloud or none)
+- AI runs in the cloud only: Gemini through the `study-ai` Supabase Edge Function (the key stays in Supabase secrets, 80 calls per user per day). Settings › AI source can switch it off.
+- The in-browser model (WebLLM) was removed: it needed a large download and gave weaker results.
+- With no cloud connection, AI switched off, or the daily limit used up, the rule-based tools write the cards, questions and notes instead, and the import says so.
+- The text of an imported document is sent to Google Gemini when the AI is on; the import page says this.
 
 ## Automatic import
 - Choosing a file on Study Tools › Import document now does everything: it reads the file, checks that it looks like study material, then writes flashcards, quiz questions and a note (split into topics, which become the study path) with the active AI (cloud or in-browser) and saves them straight into the current subject.
