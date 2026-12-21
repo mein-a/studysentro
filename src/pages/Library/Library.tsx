@@ -5,6 +5,7 @@ import Button from '../../components/common/Button'
 import Input from '../../components/common/Input'
 import Modal from '../../components/common/Modal'
 import SubjectPopup from '../../components/common/SubjectPopup'
+import BrowseWeb, { type Picked } from './BrowseWeb'
 import SearchBar from '../../components/common/SearchBar'
 import EmptyState from '../../components/feedback/EmptyState'
 import ErrorMessage from '../../components/feedback/ErrorMessage'
@@ -63,6 +64,7 @@ export default function Library() {
   // The "create a subject first" pop-up: open when there is no subject yet.
   const [askSubject, setAskSubject] = useState(() => subjectService.list(uid).length === 0)
   const navigate = useNavigate()
+  const [browsing, setBrowsing] = useState(false) // the "Browse the web" pop-up
   /**
    * Opens the Study Session on a subject (the same subjects are used there). With no subject yet, the
    * "create a subject first" pop-up opens instead.
@@ -86,6 +88,27 @@ export default function Library() {
         : /\.pdf$/i.test(r.location)
           ? 'PDF Document'
           : 'Study Material'
+  /**
+   * A web page was picked in "Browse the web": make the subject if needed, hand the text to the Study
+   * Session import (which writes the flashcards, questions and notes) and open it.
+   */
+  const addFromWeb = (p: Picked) => {
+    try {
+      const subject = p.subjectId
+        ? subjects.find((s) => s.id === p.subjectId)!
+        : (subjects.find((s) => s.name.toLowerCase() === p.title.toLowerCase()) ??
+          subjectService.add(uid, { name: p.title.slice(0, 60), description: `From ${p.url}` }))
+      sessionStorage.setItem(
+        'ss.pendingImport',
+        JSON.stringify({ name: p.title, text: p.text, url: p.url }),
+      )
+      localStorage.setItem(`ss.activeSubject.${uid}`, subject.id)
+      navigate('/app/study-tools?tab=import')
+    } catch (e) {
+      setPageError((e as Error).message)
+      setBrowsing(false)
+    }
+  }
   /** Re-reads subjects and resources after a change so the page updates. */
   const reload = () => {
     setSubjects(subjectService.list(uid))
@@ -247,6 +270,9 @@ export default function Library() {
             <span className="muted small">
               {resources.length} file{resources.length === 1 ? '' : 's'}
             </span>
+            <Button size="sm" variant="primary" onClick={() => setBrowsing(true)}>
+              🌐 Browse the web
+            </Button>
             <Button variant="accent" size="sm" onClick={() => goStudy('import')}>
               ⬆ Import Document
             </Button>
@@ -361,6 +387,14 @@ export default function Library() {
           </div>
         )}
       </Card>
+      {browsing && (
+        <BrowseWeb
+          subjects={subjects}
+          defaultSubjectId={filter}
+          onPick={addFromWeb}
+          onClose={() => setBrowsing(false)}
+        />
+      )}
       {/* Shown when there is no subject yet */}
       {askSubject && subjects.length === 0 && (
         <SubjectPopup

@@ -17,6 +17,8 @@ import { auditStudyMethod } from '../../utils/audit'
 import { retentionSummary } from '../../utils/retention'
 import { buildPlan } from '../../utils/scheduler'
 import { Radar } from '../../components/charts/Charts'
+import HabitArt from '../../components/charts/HabitArt'
+import { habitVisuals } from '../../utils/habitVisuals'
 import ProgressCharts from './ProgressCharts'
 
 /** Colour class for a 0-100 score. */
@@ -115,6 +117,10 @@ export default function Progress() {
     setAdded(true)
   }
 
+  const visuals = useMemo(
+    () => habitVisuals(reviews, focusReportService.list(userId)),
+    [reviews, userId],
+  )
   const scoredItems = audit.items.filter((i) => i.score !== null)
   const best = [...scoredItems].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0]
   const worst = [...scoredItems].sort((a, b) => (a.score ?? 0) - (b.score ?? 0))[0]
@@ -320,6 +326,7 @@ export default function Progress() {
                   />
                 )}
               </div>
+              <HabitArt id={i.id} v={visuals} />
               <p className="small" style={{ margin: '4px 0' }}>
                 {i.meaning}
               </p>

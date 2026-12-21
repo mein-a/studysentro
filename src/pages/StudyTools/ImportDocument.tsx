@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Button from '../../components/common/Button'
 import Card from '../../components/common/Card'
 import { useAuth } from '../../hooks/useAuth'
@@ -169,6 +169,31 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
     setAiBusy(false)
   }
 
+  /**
+   * A page picked in My Library › Browse the web arrives as text (not a file). It goes through the same
+   * steps as an uploaded document: shown for review, or imported automatically.
+   */
+  useEffect(() => {
+    let raw: string | null = null
+    try {
+      raw = sessionStorage.getItem('ss.pendingImport')
+      sessionStorage.removeItem('ss.pendingImport')
+    } catch {
+      /* ignore */
+    }
+    if (!raw) return
+    try {
+      const p = JSON.parse(raw) as { name: string; text: string; url: string }
+      setFile({ name: p.name, read: { text: p.text, method: 'text' } })
+      setText(p.text)
+      setDeckName(p.name)
+      if (!review && checkLearningMaterial(p.text).ok) void autoImport(p.text, p.name, p.url)
+    } catch {
+      /* ignore a damaged hand-over */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   /** Reads the chosen file (OCR for pictures) and shows its text for review. */
   const handleFile = async (chosen: File) => {
     setBusy(true)
@@ -257,7 +282,7 @@ export default function ImportDocument({ onOpen, subjectId }: Props) {
         subjectId,
         title: content.name,
         description: `Imported in Study Session: ${content.cards.length} flashcards, ${content.questions.length} questions`,
-        type: 'file',
+        type: /^https?:\/\//i.test(content.fileName) ? 'link' : 'file',
         location: content.fileName,
       })
     return deck.id

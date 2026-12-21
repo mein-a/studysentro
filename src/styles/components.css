@@ -1774,3 +1774,10 @@ textarea {
   stroke: var(--primary);
   stroke-width: 2;
 }
+.habit-art {
+  margin: 8px 0;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  max-width: 460px;
+}
