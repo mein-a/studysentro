@@ -1,0 +1,459 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import Button from '../../components/common/Button'
+import Card from '../../components/common/Card'
+import { HBars, LineChart, Radar } from '../../components/charts/Charts'
+import { useAuth } from '../../hooks/useAuth'
+import { assessmentService } from '../../services/assessmentService'
+import { logReview, questionService, shuffle } from '../../services/studyService'
+import { subjectService } from '../../services/subjectService'
+import type { AssessmentResult, GroupScore, TestItem } from '../../types/assessment'
+import { makeSkillTest } from '../../utils/skillTest'
+
+type Kind = AssessmentResult['kind']
+const pct = (c: number, t: number) => (t > 0 ? Math.round((c / t) * 100) : 0)
+const tone = (p: number) => (p >= 75 ? 'var(--ok)' : p >= 50 ? 'var(--accent)' : 'var(--danger)')
+const KIND_LABEL: Record<Kind, string> = {
+  knowledge: 'Knowledge test',
+  skills: 'Thinking-skills check',
+}
+
+/**
+ * The starting test: (1) a knowledge test made from the questions in all your subjects (up to 100),
+ * and (2) a thinking-skills check. Each result is saved, shows strengths and weaknesses, and the first
+ * knowledge test becomes the baseline that later tests are compared with. The skills check is practice,
+ * not an IQ test, so it never shows an IQ number.
+ */
+export default function StartingTest() {
+  const { user } = useAuth()
+  const userId = user!.id
+  const navigate = useNavigate()
+  const [version, setVersion] = useState(0)
+  const [mode, setMode] = useState<'menu' | 'run' | 'result'>('menu')
+  const [kind, setKind] = useState<Kind>('knowledge')
+  const [items, setItems] = useState<TestItem[]>([])
+  const [index, setIndex] = useState(0)
+  const [answers, setAnswers] = useState<(string | null)[]>([])
+  const [startedAt, setStartedAt] = useState(0)
+  const [result, setResult] = useState<AssessmentResult | null>(null)
+  const [count, setCount] = useState(20)
+  const [hidden, setHidden] = useState(false) // memory puzzle: the digits are hidden now
+
+  const subjects = subjectService.list(userId)
+  const bank = useMemo(() => {
+    const names = new Map(subjects.map((s) => [s.id, s.name]))
+    return questionService.list(userId).filter((q) => q.subjectId && names.has(q.subjectId))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, version])
+  const history = useMemo(
+    () => assessmentService.list(userId).sort((a, b) => a.takenAt.localeCompare(b.takenAt)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [userId, version],
+  )
+
+  /** The sizes offered: only those the question bank can fill (up to 100). */
+  const sizes = [10, 20, 30, 50, 100].filter((n) => n <= bank.length)
+  const chosen = sizes.includes(count) ? count : (sizes[sizes.length - 1] ?? 0)
+
+  const start = (k: Kind) => {
+    let list: TestItem[]
+    if (k === 'skills') list = makeSkillTest()
+    else {
+      // Round-robin over the subjects so every subject is tested fairly.
+      const names = new Map(subjects.map((s) => [s.id, s.name]))
+      const per = new Map<string, typeof bank>()
+      shuffle(bank).forEach((q) => per.set(q.subjectId, [...(per.get(q.subjectId) ?? []), q]))
+      const lists = [...per.values()]
+      const picked: typeof bank = []
+      for (let i = 0; picked.length < chosen && lists.some((l) => l[i]); i++)
+        lists.forEach((l) => l[i] && picked.length < chosen && picked.push(l[i]))
+      list = shuffle(picked).map((q) => ({
+        id: q.id,
+        groupId: q.subjectId,
+        group: names.get(q.subjectId) ?? 'Subject',
+        topic: q.topic,
+        prompt: q.prompt,
+        options: shuffle(q.options),
+        answer: q.answer,
+        explanation: q.explanation,
+      }))
+    }
+    setKind(k)
+    setItems(list)
+    setAnswers(list.map(() => null))
+    setIndex(0)
+    setHidden(false)
+    setStartedAt(Date.now())
+    setMode('run')
+  }
+
+  // Memory puzzles show their digits for a few seconds, then hide them.
+  const current = items[index]
+  useEffect(() => {
+    if (mode !== 'run' || !current?.show) return
+    setHidden(false)
+    const t = setTimeout(() => setHidden(true), (current.showSeconds ?? 4) * 1000)
+    return () => clearTimeout(t)
+  }, [mode, index, current])
+
+  const finish = (final: (string | null)[]) => {
+    const groups = new Map<string, GroupScore>()
+    const topics = new Map<string, AssessmentResult['topics'][number]>()
+    const missed: AssessmentResult['missed'] = []
+    let correct = 0
+    items.forEach((it, i) => {
+      const ok = final[i] === it.answer
+      if (ok) correct++
+      else
+        missed.push({
+          prompt: it.prompt,
+          yours: final[i] ?? '(no answer)',
+          answer: it.answer,
+          explanation: it.explanation,
+        })
+      const g = groups.get(it.groupId) ?? { id: it.groupId, name: it.group, correct: 0, total: 0 }
+      g.total++
+      if (ok) g.correct++
+      groups.set(it.groupId, g)
+      if (it.topic) {
+        const key = `${it.groupId}|${it.topic}`
+        const t = topics.get(key) ?? {
+          groupId: it.groupId,
+          name: it.group,
+          topic: it.topic,
+          correct: 0,
+          total: 0,
+        }
+        t.total++
+        if (ok) t.correct++
+        topics.set(key, t)
+      }
+      // Knowledge answers also feed retention, the scheduler and the habit check-up.
+      if (kind === 'knowledge') {
+        const q = bank.find((x) => x.id === it.id)
+        logReview(userId, {
+          itemType: 'question',
+          itemId: it.id,
+          deckId: q?.deckId ?? '',
+          subjectId: it.groupId,
+          rating: ok ? 'right' : 'wrong',
+          correct: ok,
+          mode: 'quiz',
+        })
+      }
+    })
+    const record = assessmentService.add(userId, {
+      kind,
+      takenAt: new Date().toISOString(),
+      total: items.length,
+      correct,
+      seconds: Math.round((Date.now() - startedAt) / 1000),
+      baseline:
+        kind === 'knowledge' && !assessmentService.list(userId).some((r) => r.kind === 'knowledge'),
+      groups: [...groups.values()],
+      topics: [...topics.values()],
+      missed,
+    })
+    setResult(record)
+    setVersion((v) => v + 1)
+    setMode('result')
+  }
+
+  const answer = (choice: string) => {
+    const next = answers.map((a, i) => (i === index ? choice : a))
+    setAnswers(next)
+    if (index + 1 >= items.length) finish(next)
+    else setIndex(index + 1)
+  }
+
+  // ---------- running ----------
+  if (mode === 'run' && current) {
+    const showing = current.show && !hidden
+    return (
+      <Card title={`${KIND_LABEL[kind]}: question ${index + 1} of ${items.length}`}>
+        <progress value={index} max={items.length} style={{ width: '100%' }} />
+        <p className="small muted">
+          {current.group}
+          {current.topic ? ` · ${current.topic}` : ''}
+        </p>
+        {showing ? (
+          <div role="status" aria-live="polite" style={{ textAlign: 'center', padding: '24px 0' }}>
+            <p className="small muted">Remember this sequence…</p>
+            <p style={{ fontSize: '2rem', letterSpacing: 4, fontWeight: 700 }}>{current.show}</p>
+          </div>
+        ) : (
+          <>
+            <h3 style={{ overflowWrap: 'anywhere' }}>{current.prompt}</h3>
+            <div className="grid" style={{ gap: 8 }}>
+              {current.options.map((o) => (
+                <Button key={o} onClick={() => answer(o)} style={{ textAlign: 'left' }}>
+                  {o}
+                </Button>
+              ))}
+            </div>
+            <div className="row" style={{ marginTop: 12 }}>
+              <Button size="sm" onClick={() => answer('')}>
+                Skip
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => confirm('Stop this test? Nothing is saved.') && setMode('menu')}
+              >
+                Stop test
+              </Button>
+            </div>
+          </>
+        )}
+      </Card>
+    )
+  }
+
+  // ---------- result ----------
+  if (mode === 'result' && result) {
+    const score = pct(result.correct, result.total)
+    const previous = history.filter((r) => r.kind === result.kind && r.id !== result.id).at(-1)
+    const base = history.find((r) => r.kind === result.kind && r.baseline)
+    const strong = result.groups.filter((g) => g.total >= 2 && pct(g.correct, g.total) >= 75)
+    const weak = result.groups.filter((g) => g.total >= 2 && pct(g.correct, g.total) < 50)
+    const weakTopics = result.topics
+      .filter((t) => pct(t.correct, t.total) < 50)
+      .sort((a, b) => pct(a.correct, a.total) - pct(b.correct, b.total))
+      .slice(0, 6)
+    const weakest = [...result.groups].sort(
+      (a, b) => pct(a.correct, a.total) - pct(b.correct, b.total),
+    )[0]
+    return (
+      <div className="grid">
+        <Card
+          title={`${KIND_LABEL[result.kind]} result${result.baseline ? ' (your starting point)' : ''}`}
+        >
+          <div className="retention-top">
+            <div className={`score-ring ${score >= 75 ? 'good' : score >= 50 ? 'mid' : 'low'}`}>
+              <strong>{score}%</strong>
+              <span className="small muted">
+                {result.correct}/{result.total}
+              </span>
+            </div>
+            <div style={{ flex: 1, minWidth: 220 }}>
+              <p style={{ marginTop: 0 }}>
+                {result.baseline
+                  ? 'This is saved as your starting test. Take it again later to see how much you improved.'
+                  : previous
+                    ? `${score - pct(previous.correct, previous.total) >= 0 ? '+' : ''}${score - pct(previous.correct, previous.total)} points since your last ${KIND_LABEL[result.kind].toLowerCase()}${base && base.id !== previous.id ? `, ${score - pct(base.correct, base.total) >= 0 ? '+' : ''}${score - pct(base.correct, base.total)} since your starting test` : ''}.`
+                    : 'Saved.'}{' '}
+                Took {Math.max(1, Math.round(result.seconds / 60))} min.
+              </p>
+              {result.kind === 'skills' && (
+                <p className="small muted">
+                  This is a practice check of five thinking skills. It is not an IQ test and gives
+                  no IQ score: a real IQ score needs a standardised test given by a psychologist.
+                </p>
+              )}
+            </div>
+          </div>
+          <h3>{result.kind === 'knowledge' ? 'By subject' : 'By skill'}</h3>
+          {result.kind === 'skills' ? (
+            <div className="audit-radar" style={{ margin: '0 auto' }}>
+              <Radar
+                axes={result.groups.map((g) => ({ label: g.name, value: pct(g.correct, g.total) }))}
+                summary={`Skills: ${result.groups.map((g) => `${g.name} ${pct(g.correct, g.total)} percent`).join(', ')}.`}
+              />
+            </div>
+          ) : null}
+          <HBars
+            rows={result.groups.map((g) => ({
+              label: g.name,
+              value: pct(g.correct, g.total),
+              note: `${g.correct} of ${g.total} right`,
+              color: tone(pct(g.correct, g.total)),
+            }))}
+          />
+        </Card>
+
+        <Card title="Strengths and weaknesses">
+          <div className="chart-grid">
+            <div className="chart-box">
+              <strong>💪 Strengths</strong>
+              {strong.length ? (
+                <ul className="small">
+                  {strong.map((g) => (
+                    <li key={g.id}>
+                      {g.name}: {pct(g.correct, g.total)}%
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="small muted">None yet at 75% or more. Keep practising.</p>
+              )}
+            </div>
+            <div className="chart-box">
+              <strong>🎯 To work on</strong>
+              {weak.length ? (
+                <ul className="small">
+                  {weak.map((g) => (
+                    <li key={g.id}>
+                      {g.name}: {pct(g.correct, g.total)}%
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="small muted">Nothing below 50%. Nice.</p>
+              )}
+            </div>
+          </div>
+          {weakTopics.length > 0 && (
+            <>
+              <h3>Weak topics</h3>
+              <ul className="small">
+                {weakTopics.map((t) => (
+                  <li key={t.groupId + t.topic}>
+                    <strong>{t.topic}</strong> in {t.name}: {t.correct} of {t.total} right
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <div className="row">
+            {result.kind === 'knowledge' && weakest && (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  try {
+                    localStorage.setItem(`ss.activeSubject.${userId}`, weakest.id)
+                  } catch {
+                    /* ignore */
+                  }
+                  navigate('/app/study-tools?tab=study')
+                }}
+              >
+                Study my weakest subject ({weakest.name})
+              </Button>
+            )}
+            <Button onClick={() => setMode('menu')}>Back</Button>
+          </div>
+        </Card>
+
+        {result.missed.length > 0 && (
+          <Card title={`Questions to review (${result.missed.length})`}>
+            {result.missed.map((m, i) => (
+              <details key={i} className="list-item" style={{ display: 'block' }}>
+                <summary style={{ cursor: 'pointer', overflowWrap: 'anywhere' }}>
+                  {m.prompt}
+                </summary>
+                <p className="small" style={{ margin: '6px 0 0' }}>
+                  Your answer: {m.yours || '(skipped)'} · Right answer:{' '}
+                  <strong className="ok-text">{m.answer}</strong>
+                </p>
+                {m.explanation && <p className="small muted">{m.explanation}</p>}
+              </details>
+            ))}
+          </Card>
+        )}
+      </div>
+    )
+  }
+
+  // ---------- menu ----------
+  const knowledge = history.filter((r) => r.kind === 'knowledge')
+  const lines = knowledge.map((r) => ({
+    label: r.takenAt.slice(5, 10),
+    value: pct(r.correct, r.total),
+    tip: `${r.takenAt.slice(0, 10)}: ${pct(r.correct, r.total)}%`,
+  }))
+  return (
+    <div className="grid">
+      <Card title="Starting test">
+        <p className="small muted">
+          Find out where you stand. The result is saved, shows your strengths and weaknesses by
+          subject and topic, and your first knowledge test is the starting point later tests are
+          compared with.
+        </p>
+        <div className="chart-grid">
+          <div className="chart-box">
+            <strong>📚 Knowledge test</strong>
+            <p className="small muted">
+              Questions from all your subjects ({bank.length} available, shared fairly between{' '}
+              {new Set(bank.map((q) => q.subjectId)).size} subject
+              {new Set(bank.map((q) => q.subjectId)).size === 1 ? '' : 's'}). Answers also count in
+              your progress.
+            </p>
+            {sizes.length === 0 ? (
+              <p className="small">
+                You need at least 10 questions first. Import documents into your subjects and they
+                are made for you.
+              </p>
+            ) : (
+              <>
+                <label className="field">
+                  <span>Number of questions (up to 100)</span>
+                  <select
+                    className="input"
+                    value={chosen}
+                    onChange={(e) => setCount(+e.target.value)}
+                  >
+                    {sizes.map((n) => (
+                      <option key={n} value={n}>
+                        {n} questions
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <Button variant="primary" onClick={() => start('knowledge')}>
+                  Start the knowledge test
+                </Button>
+              </>
+            )}
+          </div>
+          <div className="chart-box">
+            <strong>🧩 Thinking-skills check</strong>
+            <p className="small muted">
+              30 short puzzles: patterns, word reasoning, logic, number sense and working memory,
+              about 10 minutes. It shows your strengths and weaknesses in each skill. It is{' '}
+              <strong>not an IQ test</strong> and gives no IQ score.
+            </p>
+            <Button variant="accent" onClick={() => start('skills')}>
+              Start the thinking-skills check
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      {history.length > 0 && (
+        <Card title="Your results">
+          {lines.length >= 2 && (
+            <>
+              <strong className="small">Knowledge test score over time</strong>
+              <LineChart data={lines} summary="Knowledge test scores over time, in percent." />
+            </>
+          )}
+          {[...history].reverse().map((r) => (
+            <div className="list-item" key={r.id}>
+              <div style={{ flex: 1 }}>
+                <strong>{KIND_LABEL[r.kind]}</strong>
+                {r.baseline && (
+                  <span className="tag" style={{ marginLeft: 6 }}>
+                    starting point
+                  </span>
+                )}
+                <div className="small muted">
+                  {r.takenAt.slice(0, 10)} · {r.correct}/{r.total}
+                </div>
+              </div>
+              <span className="tag">{pct(r.correct, r.total)}%</span>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setResult(r)
+                  setMode('result')
+                }}
+              >
+                Open
+              </Button>
+            </div>
+          ))}
+        </Card>
+      )}
+    </div>
+  )
+}

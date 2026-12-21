@@ -7,9 +7,11 @@ import {
   HBars,
   Heatmap,
   LineChart,
+  Radar,
   type ChartPoint,
 } from '../../components/charts/Charts'
 import { useAuth } from '../../hooks/useAuth'
+import { assessmentService } from '../../services/assessmentService'
 import { focusReportService } from '../../services/focusService'
 import {
   cardService,
@@ -195,8 +197,34 @@ export default function ProgressCharts() {
         ]
       : []
 
+    // Starting tests: the baseline (first knowledge test) against the latest one, per subject; latest skills.
+    const tests = assessmentService.list(userId).sort((a, b) => a.takenAt.localeCompare(b.takenAt))
+    const knowledge = tests.filter((t) => t.kind === 'knowledge')
+    const baseline = knowledge.find((t) => t.baseline) ?? knowledge[0]
+    const latest = knowledge.at(-1)
+    const testRows = (latest?.groups ?? [])
+      .filter((g) => !subjectId || g.id === subjectId)
+      .map((g) => {
+        const before =
+          baseline && baseline !== latest ? baseline.groups.find((x) => x.id === g.id) : undefined
+        const now = pct(g.correct, g.total)
+        const was = before ? pct(before.correct, before.total) : null
+        return {
+          label: g.name,
+          value: now,
+          note:
+            was === null
+              ? `${g.correct} of ${g.total} right`
+              : `${was}% → ${now}% (${(now ?? 0) - was >= 0 ? '+' : ''}${(now ?? 0) - was} since the starting test)`,
+          color: 'var(--azure)',
+        }
+      })
+    const skills = tests.filter((t) => t.kind === 'skills').at(-1)
+
     return {
       retention,
+      testRows,
+      skills,
       studyTime,
       weekMinutes,
       answers,
@@ -368,6 +396,32 @@ export default function ProgressCharts() {
             summary={`Activity over 12 weeks (answers plus focus minutes): ${d.activeDays} active days.`}
           />
           <p className="small muted">Each square is a day: answers plus minutes of focus.</p>
+        </ChartBox>
+      </div>
+
+      <div className="chart-grid">
+        <ChartBox
+          title="Starting test by subject"
+          note="latest vs your starting point"
+          empty={
+            d.testRows.length === 0
+              ? 'Take the knowledge test in the Starting test tab.'
+              : undefined
+          }
+        >
+          <HBars rows={d.testRows} />
+        </ChartBox>
+        <ChartBox
+          title="Thinking skills"
+          note="latest check, not an IQ test"
+          empty={!d.skills ? 'Take the thinking-skills check in the Starting test tab.' : undefined}
+        >
+          {d.skills && (
+            <Radar
+              axes={d.skills.groups.map((g) => ({ label: g.name, value: pct(g.correct, g.total) }))}
+              summary={`Thinking skills: ${d.skills.groups.map((g) => `${g.name} ${pct(g.correct, g.total)}`).join(', ')}.`}
+            />
+          )}
         </ChartBox>
       </div>
 

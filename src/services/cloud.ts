@@ -39,6 +39,7 @@ export const COLLECTIONS: Record<string, TableMap> = {
   mark: { table: 'marks', rename: { start: 'start_pos', end: 'end_pos' } },
   topicprogress: { table: 'topic_progress' },
   pet: { table: 'pets' },
+  assessment: { table: 'assessments' },
   setting: { table: 'settings', nullable: ['examDate'] },
 }
 

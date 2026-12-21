@@ -145,3 +145,8 @@ scripts/        copy-ocr-assets.mjs
 ## Habit illustrations and Browse the web
 - Each habit in the Study habits check-up now has its own small illustration (`HabitArt.tsx`, data from `utils/habitVisuals.ts`): testing vs reading bar with the 50% goal, a 14-day answer timeline, coloured deck-switch dots, a 14-day studied calendar, interruption bars per focus session, and a difficulty scale with the 70-90% sweet spot.
 - My Library › "Browse the web" searches Wikipedia, Wikibooks and Wikiversity (they allow requests from the browser; most other sites do not). Adding a page imports its text like an uploaded document, into an existing subject or a new subject named after the page, and keeps the link in the Library. Code: `services/webSources.ts`, `pages/Library/BrowseWeb.tsx`. Page text is CC BY-SA.
+
+## Starting test
+- Plan & Progress › Starting test has two tests. The **knowledge test** takes 10 to 100 questions from the question banks of all your subjects, shared fairly between them. Its answers are also logged in your progress (retention, scheduler, habit check-up), and the result shows strengths and weaknesses by subject and topic, with a button to study the weakest subject. The first one is saved as your **starting point**, and later tests show the change since then.
+- The **thinking-skills check** is 30 fresh puzzles in five areas (patterns, word reasoning, logic, number sense, working memory). It is practice, **not an IQ test**: it shows no IQ number, because a valid IQ score needs a standardised test given by a psychologist.
+- Results are stored in the synced `assessment` collection (table `assessments`, migration `0004_assessments.sql`; apply it in Supabase before deploying, otherwise only the sync of these results fails).

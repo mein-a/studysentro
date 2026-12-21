@@ -1,11 +1,13 @@
 import { useSearchParams } from 'react-router-dom'
 import Planner from '../Planner/Planner'
 import Progress from '../Progress/Progress'
+import StartingTest from '../Assessment/StartingTest'
 
 /** The two halves of the merged page. */
 const TABS = [
   { id: 'plan', label: 'Calendar & tasks' },
   { id: 'progress', label: 'Progress' },
+  { id: 'test', label: 'Starting test' },
 ] as const
 
 /**
@@ -15,7 +17,8 @@ const TABS = [
  */
 export default function PlanAndProgress() {
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'progress' ? 'progress' : 'plan'
+  const asked = params.get('tab')
+  const tab = asked === 'progress' || asked === 'test' ? asked : 'plan'
   return (
     <div className="grid">
       <div className="chips" role="tablist" aria-label="Plan and progress">
@@ -32,7 +35,7 @@ export default function PlanAndProgress() {
           </button>
         ))}
       </div>
-      {tab === 'plan' ? <Planner /> : <Progress />}
+      {tab === 'plan' ? <Planner /> : tab === 'progress' ? <Progress /> : <StartingTest />}
     </div>
   )
 }
