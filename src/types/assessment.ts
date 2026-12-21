@@ -1,3 +1,14 @@
+/** A small picture used in a puzzle: a 3x3 grid of shapes (matrix reasoning) or a block shape (rotation). */
+export interface MatrixCell {
+  shape: 0 | 1 | 2 // circle, square, triangle
+  count: 1 | 2 | 3
+  fill: 0 | 1 | 2 // outline, solid, light
+}
+export type Figure =
+  | { kind: 'matrix'; cells: (MatrixCell | null)[] } // 9 cells, row by row; null = the missing one
+  | { kind: 'cell'; cell: MatrixCell }
+  | { kind: 'blocks'; cells: [number, number][] } // unit squares of a block shape
+
 /** One question in a starting test (from your subjects, or a thinking-skills puzzle). */
 export interface TestItem {
   id: string
@@ -10,6 +21,8 @@ export interface TestItem {
   explanation: string
   show?: string // memory puzzles: text shown briefly before the question
   showSeconds?: number
+  figure?: Figure // a picture shown with the question
+  optionFigures?: Record<string, Figure> // a picture for each option (the option text is then a label)
 }
 
 export interface GroupScore {
