@@ -18,12 +18,12 @@ export const SKILL_AREAS = [
   { id: 'number', name: 'Numeracy' },
 ] as const
 
-const rnd = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1))
-const pick = <T>(xs: T[]): T => xs[rnd(0, xs.length - 1)]
+export const rnd = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1))
+export const pick = <T>(xs: T[]): T => xs[rnd(0, xs.length - 1)]
 let counter = 0
 
 /** Four distinct options: the answer plus three near misses (never negative, never equal). */
-function numOptions(answer: number, spread = 3): string[] {
+export function numOptions(answer: number, spread = 3): string[] {
   const set = new Set<number>([answer])
   let guard = 0
   while (set.size < 4 && guard++ < 50) {

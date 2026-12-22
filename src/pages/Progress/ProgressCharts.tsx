@@ -12,6 +12,7 @@ import {
 } from '../../components/charts/Charts'
 import { useAuth } from '../../hooks/useAuth'
 import { assessmentService } from '../../services/assessmentService'
+import { kindOf } from '../../types/assessment'
 import { focusReportService } from '../../services/focusService'
 import {
   cardService,
@@ -219,7 +220,7 @@ export default function ProgressCharts() {
           color: 'var(--azure)',
         }
       })
-    const skills = tests.filter((t) => t.kind === 'skills').at(-1)
+    const skills = tests.filter((t) => kindOf(t) === 'skills').at(-1)
 
     return {
       retention,

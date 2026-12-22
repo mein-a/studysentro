@@ -46,3 +46,11 @@ export interface AssessmentResult {
   topics: { groupId: string; name: string; topic: string; correct: number; total: number }[]
   missed: { prompt: string; yours: string; answer: string; explanation: string }[]
 }
+
+/**
+ * What the person sees: the saved `kind` stays 'knowledge' | 'skills' (so the cloud table needs no change);
+ * an IQ-style practice test is a 'skills' record whose groups all start with 'iq-'.
+ */
+export type TestKind = 'knowledge' | 'skills' | 'iq'
+export const kindOf = (r: AssessmentResult): TestKind =>
+  r.kind === 'skills' && r.groups.some((g) => g.id.startsWith('iq-')) ? 'iq' : r.kind

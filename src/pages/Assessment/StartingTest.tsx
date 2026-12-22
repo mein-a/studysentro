@@ -8,15 +8,18 @@ import { useAuth } from '../../hooks/useAuth'
 import { assessmentService } from '../../services/assessmentService'
 import { logReview, questionService, shuffle } from '../../services/studyService'
 import { subjectService } from '../../services/subjectService'
-import type { AssessmentResult, GroupScore, TestItem } from '../../types/assessment'
+import { kindOf } from '../../types/assessment'
+import type { AssessmentResult, GroupScore, TestItem, TestKind } from '../../types/assessment'
+import { makeIqStyleTest } from '../../utils/iqStyleTest'
 import { makeSkillTest } from '../../utils/skillTest'
 
-type Kind = AssessmentResult['kind']
+type Kind = TestKind
 const pct = (c: number, t: number) => (t > 0 ? Math.round((c / t) * 100) : 0)
 const tone = (p: number) => (p >= 75 ? 'var(--ok)' : p >= 50 ? 'var(--accent)' : 'var(--danger)')
 const KIND_LABEL: Record<Kind, string> = {
   knowledge: 'Knowledge test',
   skills: 'Thinking-skills check',
+  iq: 'IQ-style practice test',
 }
 
 /**
@@ -59,6 +62,7 @@ export default function StartingTest() {
   const start = (k: Kind) => {
     let list: TestItem[]
     if (k === 'skills') list = makeSkillTest()
+    else if (k === 'iq') list = makeIqStyleTest()
     else {
       // Round-robin over the subjects so every subject is tested fairly.
       const names = new Map(subjects.map((s) => [s.id, s.name]))
@@ -144,13 +148,14 @@ export default function StartingTest() {
       }
     })
     const record = assessmentService.add(userId, {
-      kind,
+      kind: kind === 'iq' ? 'skills' : kind, // the IQ-style test is stored as a skills record with 'iq-' groups
       takenAt: new Date().toISOString(),
       total: items.length,
       correct,
       seconds: Math.round((Date.now() - startedAt) / 1000),
       baseline:
-        kind === 'knowledge' && !assessmentService.list(userId).some((r) => r.kind === 'knowledge'),
+        kind === 'knowledge' &&
+        !assessmentService.list(userId).some((r) => kindOf(r) === 'knowledge'),
       groups: [...groups.values()],
       topics: [...topics.values()],
       missed,
@@ -225,8 +230,10 @@ export default function StartingTest() {
   // ---------- result ----------
   if (mode === 'result' && result) {
     const score = pct(result.correct, result.total)
-    const previous = history.filter((r) => r.kind === result.kind && r.id !== result.id).at(-1)
-    const base = history.find((r) => r.kind === result.kind && r.baseline)
+    const previous = history
+      .filter((r) => kindOf(r) === kindOf(result) && r.id !== result.id)
+      .at(-1)
+    const base = history.find((r) => kindOf(r) === kindOf(result) && r.baseline)
     const strong = result.groups.filter((g) => g.total >= 2 && pct(g.correct, g.total) >= 75)
     const weak = result.groups.filter((g) => g.total >= 2 && pct(g.correct, g.total) < 50)
     const weakTopics = result.topics
@@ -239,7 +246,7 @@ export default function StartingTest() {
     return (
       <div className="grid">
         <Card
-          title={`${KIND_LABEL[result.kind]} result${result.baseline ? ' (your starting point)' : ''}`}
+          title={`${KIND_LABEL[kindOf(result)]} result${result.baseline ? ' (your starting point)' : ''}`}
         >
           <div className="retention-top">
             <div className={`score-ring ${score >= 75 ? 'good' : score >= 50 ? 'mid' : 'low'}`}>
@@ -253,20 +260,27 @@ export default function StartingTest() {
                 {result.baseline
                   ? 'This is saved as your starting test. Take it again later to see how much you improved.'
                   : previous
-                    ? `${score - pct(previous.correct, previous.total) >= 0 ? '+' : ''}${score - pct(previous.correct, previous.total)} points since your last ${KIND_LABEL[result.kind].toLowerCase()}${base && base.id !== previous.id ? `, ${score - pct(base.correct, base.total) >= 0 ? '+' : ''}${score - pct(base.correct, base.total)} since your starting test` : ''}.`
+                    ? `${score - pct(previous.correct, previous.total) >= 0 ? '+' : ''}${score - pct(previous.correct, previous.total)} points since your last ${KIND_LABEL[kindOf(result)].toLowerCase()}${base && base.id !== previous.id ? `, ${score - pct(base.correct, base.total) >= 0 ? '+' : ''}${score - pct(base.correct, base.total)} since your starting test` : ''}.`
                     : 'Saved.'}{' '}
                 Took {Math.max(1, Math.round(result.seconds / 60))} min.
               </p>
-              {result.kind === 'skills' && (
+              {kindOf(result) === 'skills' && (
                 <p className="small muted">
-                  This is a practice check of five thinking skills. It is not an IQ test and gives
-                  no IQ score: a real IQ score needs a standardised test given by a psychologist.
+                  This is a practice check of six thinking skills. It is not an IQ test and gives no
+                  IQ score: a real IQ score needs a standardised test given by a psychologist.
+                </p>
+              )}
+              {kindOf(result) === 'iq' && (
+                <p className="small muted">
+                  These puzzles imitate the formats used on online IQ websites. They are not
+                  validated or normed, so there is no IQ score and the percentage cannot be compared
+                  with other people. Use it to compare yourself with your own earlier attempts.
                 </p>
               )}
             </div>
           </div>
           <h3>{result.kind === 'knowledge' ? 'By subject' : 'By skill'}</h3>
-          {result.kind === 'skills' ? (
+          {result.kind !== 'knowledge' ? (
             <div className="audit-radar" style={{ margin: '0 auto' }}>
               <Radar
                 axes={result.groups.map((g) => ({ label: g.name, value: pct(g.correct, g.total) }))}
@@ -368,7 +382,7 @@ export default function StartingTest() {
   }
 
   // ---------- menu ----------
-  const knowledge = history.filter((r) => r.kind === 'knowledge')
+  const knowledge = history.filter((r) => kindOf(r) === 'knowledge')
   const lines = knowledge.map((r) => ({
     label: r.takenAt.slice(5, 10),
     value: pct(r.correct, r.total),
@@ -430,6 +444,16 @@ export default function StartingTest() {
               Start the thinking-skills check
             </Button>
           </div>
+          <div className="chart-box">
+            <strong>🎯 IQ-style practice test</strong>
+            <p className="small muted">
+              30 puzzles in the style of online IQ websites: odd one out, letter codes, months
+              series, syllogisms, blood relations, direction sense, painted cubes, work-rate, age,
+              calendar and clock problems. Made by StudySentro (no website questions are copied).
+              Not research-based and <strong>not an IQ test</strong>: it gives no IQ score.
+            </p>
+            <Button onClick={() => start('iq')}>Start the IQ-style practice</Button>
+          </div>
         </div>
       </Card>
 
@@ -448,6 +472,16 @@ export default function StartingTest() {
               . No ICAR item is copied (its item pool is licensed for scientific use only); every
               puzzle is generated by StudySentro's own code, so scores are not comparable with the
               original tests and there are no norms.
+            </li>
+            <li>
+              <strong>IQ-style practice test:</strong> the formats (number series with growing gaps,
+              odd one out, codes, syllogisms, blood relations, ranking, direction sense, painted
+              cubes, work-rate, age, calendar and clock puzzles) are the ones that appear on common
+              online IQ and aptitude test sites, for example 123test.com and
+              practiceaptitudetests.com. Every question is written by StudySentro's own code and
+              none is copied. Unlike the thinking-skills check, these puzzles are{' '}
+              <strong>not research-validated</strong>, and most online IQ tests lack a scientific
+              basis, so treat the score as practice only.
             </li>
             <li>
               <strong>Working memory and numeracy:</strong> a digit-span style task (not from ICAR)
@@ -486,7 +520,7 @@ export default function StartingTest() {
           {[...history].reverse().map((r) => (
             <div className="list-item" key={r.id}>
               <div style={{ flex: 1 }}>
-                <strong>{KIND_LABEL[r.kind]}</strong>
+                <strong>{KIND_LABEL[kindOf(r)]}</strong>
                 {r.baseline && (
                   <span className="tag" style={{ marginLeft: 6 }}>
                     starting point
