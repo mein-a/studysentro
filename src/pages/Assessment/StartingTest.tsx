@@ -12,6 +12,7 @@ import { kindOf } from '../../types/assessment'
 import type { AssessmentResult, GroupScore, TestItem, TestKind } from '../../types/assessment'
 import { makeIqStyleTest } from '../../utils/iqStyleTest'
 import { makeSkillTest } from '../../utils/skillTest'
+import { TIPS } from '../../data/recommendations'
 
 type Kind = TestKind
 const pct = (c: number, t: number) => (t > 0 ? Math.round((c / t) * 100) : 0)
@@ -342,6 +343,30 @@ export default function StartingTest() {
               )}
             </div>
           </div>
+          {result.kind !== 'knowledge' && (
+            <>
+              <h3>How to improve</h3>
+              {[...result.groups]
+                .sort((a, b) => pct(a.correct, a.total) - pct(b.correct, b.total))
+                .filter((g) => pct(g.correct, g.total) < 75 && TIPS[g.id])
+                .slice(0, 3)
+                .map((g) => (
+                  <p className="small" key={g.id}>
+                    <strong>{g.name}</strong> ({pct(g.correct, g.total)}%): {TIPS[g.id]}
+                  </p>
+                ))}
+              {result.groups.every((g) => pct(g.correct, g.total) >= 75) && (
+                <p className="small">
+                  Strong across the board. Keep your skills sharp by retaking this check every few
+                  weeks and watching the chart in Progress.
+                </p>
+              )}
+              <p className="small muted">
+                Retake it after a few weeks of studying to see which areas improved. Add study
+                material to your subjects to unlock the knowledge test and a map of weak topics.
+              </p>
+            </>
+          )}
           {weakTopics.length > 0 && (
             <>
               <h3>Weak topics</h3>
@@ -371,6 +396,9 @@ export default function StartingTest() {
               </Button>
             )}
             <Button onClick={() => setMode('menu')}>Back</Button>
+            <Button variant="primary" onClick={() => navigate('/app')}>
+              Go to my dashboard
+            </Button>
           </div>
         </Card>
 

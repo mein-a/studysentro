@@ -186,8 +186,9 @@ The first time someone opens the app, a full-screen **welcome setup** comes befo
 2. Level (kindergarten, elementary, junior high, senior high, college, vocational, graduate school, working) and the grade or year
 3. What do you want help with? (pick any)
 4. First subjects (tap suggestions for your level or type your own; they are created for you)
-5. Offer to take the starting test: "Take the thinking-skills check now" opens it and starts it, or "Maybe later"
+5. The thinking-skills check (required): "Take the thinking-skills check now" opens it and starts it
 
-"Skip for now" is on every step. The answers are saved as a `learner_profiles` row (migration `0005_learner_profiles.sql`,
+There is no skip: until the thinking-skills check is finished, only the test page opens (the result lists strengths, weaknesses
+and tips to improve, `src/data/recommendations.ts`). The answers are saved when the test step is reached. The answers are saved as a `learner_profiles` row (migration `0005_learner_profiles.sql`,
 applied) and synced like the other data. The tutorial follows afterwards, except when the person goes straight to the
 test. Settings › Welcome setup shows the answers and lets you change them.

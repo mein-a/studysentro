@@ -8,6 +8,8 @@ import { NAV } from './nav'
 import { useAuth } from '../../hooks/useAuth'
 import { focusService } from '../../services/focusService'
 import { profileService } from '../../services/profileService'
+import { assessmentService } from '../../services/assessmentService'
+import { kindOf } from '../../types/assessment'
 import Onboarding from '../../pages/Onboarding/Onboarding'
 /**
  * The frame around every logged-in page: sidebar on the left, header on top, the page itself below.
@@ -16,7 +18,7 @@ import Onboarding from '../../pages/Onboarding/Onboarding'
 export default function MainLayout() {
   // Who is logged in, and which page we are on.
   const { user } = useAuth()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   // Phone only: is the sidebar drawer open?
   const [open, setOpen] = useState(false)
   // Desktop only: is the sidebar shrunk to icons? The choice is remembered on this device.
@@ -66,16 +68,11 @@ export default function MainLayout() {
   if (!user) return <Navigate to="/login" replace />
   // First visit: the welcome setup comes before the dashboard (and before the tutorial).
   if (!onboarded && !profileService.get(user.id))
-    return (
-      <Onboarding
-        onDone={(startedTest) => {
-          setOnboarded(true)
-          // Going straight to the starting test: the tutorial would jump to another page, so skip it
-          // (it can be replayed from the ? button or Settings).
-          if (startedTest) closeTour()
-        }}
-      />
-    )
+    return <Onboarding onDone={() => setOnboarded(true)} />
+  // The starting test is part of the setup: until the thinking-skills check is done, only the test page opens.
+  const onTestPage = pathname === '/app/plan' && search.includes('tab=test')
+  if (!onTestPage && !assessmentService.list(user.id).some((r) => kindOf(r) === 'skills'))
+    return <Onboarding testOnly onDone={() => setOnboarded(true)} />
   // A focus session is running: every other section is locked, so go back to the session.
   if (focusService.active(user.id)) return <Navigate to="/focus" replace />
   // The page name, used as a hidden heading for screen readers.
@@ -95,11 +92,12 @@ export default function MainLayout() {
         <Header onMenu={() => setOpen(true)} />
         <main className="content">
           <h1 className="sr-only">{title}</h1>
-          {!tour && <AnnouncementBanner userId={user.id} />}
+          {!(tour && !onTestPage) && <AnnouncementBanner userId={user.id} />}
           <Outlet />
         </main>
       </div>
-      {tour && <Tour onClose={closeTour} />}
+      {/* The tutorial waits until the starting test is finished. */}
+      {tour && !onTestPage && <Tour onClose={closeTour} />}
     </div>
   )
 }

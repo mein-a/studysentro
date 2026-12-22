@@ -26,12 +26,18 @@ function ChoiceCard({ c, on, onClick }: { c: Choice; on: boolean; onClick: () =>
  * who you are, what level you study at, what you want, your first subjects, and an offer to take the
  * starting test. Everything can be skipped, and it can be redone from Settings.
  */
-export default function Onboarding({ onDone }: { onDone: (startedTest?: boolean) => void }) {
+export default function Onboarding({
+  onDone,
+  testOnly = false,
+}: {
+  onDone: (startedTest?: boolean) => void
+  testOnly?: boolean // answers are saved already, only the starting test is left
+}) {
   const { user } = useAuth()
   const navigate = useNavigate()
   const userId = user!.id
   const old = profileService.get(userId)
-  const [step, setStep] = useState(0)
+  const [step, setStep] = useState(testOnly ? 4 : 0)
   const [role, setRole] = useState(old?.role ?? '')
   const [level, setLevel] = useState(old?.level ?? '')
   const [grade, setGrade] = useState(old?.grade ?? '')
@@ -50,29 +56,31 @@ export default function Onboarding({ onDone }: { onDone: (startedTest?: boolean)
         ? "What is your child's level?"
         : 'What level are you at?'
 
-  /** Saves the answers, creates the chosen subjects, and optionally opens the starting test. */
-  const finish = (skipped: boolean, test: boolean) => {
+  /** Saves the answers and creates the chosen subjects. Runs when the test step is reached, so nothing is lost. */
+  const commit = () => {
     profileService.save(userId, {
       role,
       level,
       grade,
       goals,
-      skipped,
+      skipped: false,
       completedAt: new Date().toISOString(),
     })
-    if (!skipped)
-      subjects
-        .filter((n) => !existing.has(n.toLowerCase()))
-        .forEach((name) => subjectService.add(userId, { name, description: '' }))
-    onDone(test)
-    if (test) {
-      try {
-        sessionStorage.setItem('ss.autoStart', 'skills')
-      } catch {
-        /* ignore */
-      }
-      navigate('/app/plan?tab=test')
+    const have = new Set(subjectService.list(userId).map((s) => s.name.toLowerCase()))
+    subjects
+      .filter((n) => !have.has(n.toLowerCase()))
+      .forEach((name) => subjectService.add(userId, { name, description: '' }))
+  }
+
+  /** Opens the starting test and starts it. */
+  const startTest = () => {
+    onDone(true)
+    try {
+      sessionStorage.setItem('ss.autoStart', 'skills')
+    } catch {
+      /* ignore */
     }
+    navigate('/app/plan?tab=test')
   }
 
   const addTyped = () => {
@@ -94,13 +102,13 @@ export default function Onboarding({ onDone }: { onDone: (startedTest?: boolean)
           <span className="small muted">
             Step {step + 1} of {STEPS}
           </span>
-          <button
-            type="button"
-            className="link-btn"
-            onClick={() => (old && !old.skipped ? onDone() : finish(true, false))}
-          >
-            {old && !old.skipped ? 'Close' : 'Skip for now'}
-          </button>
+          {old ? (
+            <button type="button" className="link-btn" onClick={() => onDone()}>
+              Close
+            </button>
+          ) : (
+            <span />
+          )}
         </div>
         <progress className="onb-bar" value={step + 1} max={STEPS} aria-label="Setup progress" />
 
@@ -221,10 +229,11 @@ export default function Onboarding({ onDone }: { onDone: (startedTest?: boolean)
           <>
             <h1>Want to see where you stand?</h1>
             <p className="muted">
-              The starting test saves a first score so you can see your progress later. The
-              thinking-skills check has 30 short puzzles and takes about 10 minutes. It is practice,
-              not an IQ test. A knowledge test from your own subjects unlocks once you have added
-              some study material.
+              This short check is part of the setup: it records your strengths and weaknesses and
+              gives you tips to improve, and it is your starting point for seeing progress later.
+              The thinking-skills check has 30 short puzzles and takes about 10 minutes. It is
+              practice, not an IQ test. A knowledge test from your own subjects unlocks once you
+              have added some study material.
             </p>
             {young && (
               <p className="small">
@@ -233,10 +242,12 @@ export default function Onboarding({ onDone }: { onDone: (startedTest?: boolean)
               </p>
             )}
             <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
-              <Button variant="primary" onClick={() => finish(false, true)}>
+              <Button variant="primary" onClick={startTest}>
                 Take the thinking-skills check now
               </Button>
-              <Button onClick={() => finish(false, false)}>Maybe later, go to my dashboard</Button>
+              {old && !testOnly && (
+                <Button onClick={() => onDone()}>Save my answers and close</Button>
+              )}
             </div>
           </>
         )}
@@ -246,13 +257,20 @@ export default function Onboarding({ onDone }: { onDone: (startedTest?: boolean)
             <Button variant="ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>
               Back
             </Button>
-            <Button variant="primary" disabled={!canNext} onClick={() => setStep(step + 1)}>
+            <Button
+              variant="primary"
+              disabled={!canNext}
+              onClick={() => {
+                if (step === 3) commit()
+                setStep(step + 1)
+              }}
+            >
               Next
             </Button>
           </div>
         )}
         {step === 4 && (
-          <div style={{ marginTop: 18 }}>
+          <div style={{ marginTop: 18 }} hidden={testOnly}>
             <Button variant="ghost" onClick={() => setStep(3)}>
               Back
             </Button>
