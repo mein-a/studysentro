@@ -191,4 +191,4 @@ The first time someone opens the app, a full-screen **welcome setup** comes befo
 There is no skip: until the thinking-skills check is finished, only the test page opens (the result lists strengths, weaknesses
 and tips to improve, `src/data/recommendations.ts`). The answers are saved when the test step is reached. The answers are saved as a `learner_profiles` row (migration `0005_learner_profiles.sql`,
 applied) and synced like the other data. The tutorial follows afterwards, except when the person goes straight to the
-test. Settings › Welcome setup shows the answers and lets you change them.
+test.
