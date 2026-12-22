@@ -92,6 +92,19 @@ export default function StartingTest() {
     setMode('run')
   }
 
+  // The welcome setup can send people here to start the thinking-skills check straight away.
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('ss.autoStart') === 'skills') {
+        sessionStorage.removeItem('ss.autoStart')
+        start('skills')
+      }
+    } catch {
+      /* ignore */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // Memory puzzles show their digits for a few seconds, then hide them.
   const current = items[index]
   useEffect(() => {

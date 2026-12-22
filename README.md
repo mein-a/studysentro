@@ -176,3 +176,18 @@ clock puzzles.
   your own earlier attempts. The research-based thinking-skills check (ICAR item types) is unchanged and separate.
 - Stored as a `skills` assessment whose group ids start with `iq-` (`kindOf()` in `types/assessment.ts`), so no database
   migration was needed.
+
+## Welcome setup (onboarding)
+
+The first time someone opens the app, a full-screen **welcome setup** comes before the dashboard
+(`src/pages/Onboarding/Onboarding.tsx`, choices in `src/data/onboarding.ts`):
+
+1. Who are you? (student, teacher or tutor, parent or guardian, self-learner, other)
+2. Level (kindergarten, elementary, junior high, senior high, college, vocational, graduate school, working) and the grade or year
+3. What do you want help with? (pick any)
+4. First subjects (tap suggestions for your level or type your own; they are created for you)
+5. Offer to take the starting test: "Take the thinking-skills check now" opens it and starts it, or "Maybe later"
+
+"Skip for now" is on every step. The answers are saved as a `learner_profiles` row (migration `0005_learner_profiles.sql`,
+applied) and synced like the other data. The tutorial follows afterwards, except when the person goes straight to the
+test. Settings › Welcome setup shows the answers and lets you change them.

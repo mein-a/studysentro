@@ -7,6 +7,8 @@ import Tour from '../common/Tour'
 import { NAV } from './nav'
 import { useAuth } from '../../hooks/useAuth'
 import { focusService } from '../../services/focusService'
+import { profileService } from '../../services/profileService'
+import Onboarding from '../../pages/Onboarding/Onboarding'
 /**
  * The frame around every logged-in page: sidebar on the left, header on top, the page itself below.
  * Sends people who are not logged in to the login page.
@@ -36,6 +38,8 @@ export default function MainLayout() {
       }
       return n
     })
+  // Set to true the moment the welcome setup is finished, so the page updates at once.
+  const [onboarded, setOnboarded] = useState(false)
   // The first-time tutorial: opens by itself once per user, and again from the ? button or Settings.
   const tourKey = user ? `ss.tourDone.${user.id}` : ''
   const [tour, setTour] = useState(() => {
@@ -60,6 +64,18 @@ export default function MainLayout() {
   }
   // Not logged in: go to the login page instead.
   if (!user) return <Navigate to="/login" replace />
+  // First visit: the welcome setup comes before the dashboard (and before the tutorial).
+  if (!onboarded && !profileService.get(user.id))
+    return (
+      <Onboarding
+        onDone={(startedTest) => {
+          setOnboarded(true)
+          // Going straight to the starting test: the tutorial would jump to another page, so skip it
+          // (it can be replayed from the ? button or Settings).
+          if (startedTest) closeTour()
+        }}
+      />
+    )
   // A focus session is running: every other section is locked, so go back to the session.
   if (focusService.active(user.id)) return <Navigate to="/focus" replace />
   // The page name, used as a hidden heading for screen readers.

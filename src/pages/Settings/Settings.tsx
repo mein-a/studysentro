@@ -6,6 +6,9 @@ import ErrorMessage from '../../components/feedback/ErrorMessage'
 import { useAuth } from '../../hooks/useAuth'
 import { flush, getSyncStatus, subscribeSync } from '../../services/sync'
 import AiSourceCard from './AiSourceCard'
+import Onboarding from '../Onboarding/Onboarding'
+import { profileService } from '../../services/profileService'
+import { LEVELS, ROLES } from '../../data/onboarding'
 import { authService, validatePassword } from '../../services/authService'
 // Settings page: edit profile name, change password, pick theme, and log out.
 export default function Settings() {
@@ -14,6 +17,9 @@ export default function Settings() {
   // Form state: name fields, status messages, and the password fields.
   const [profile, setProfile] = useState({ firstName: user!.firstName, lastName: user!.lastName })
   const [profileMessage, setProfileMessage] = useState('')
+  // The welcome setup can be repeated from here.
+  const [redo, setRedo] = useState(0) // 0 = closed; changes also refresh the summary
+  const learner = profileService.get(user!.id)
   const [passwords, setPasswords] = useState({ cur: '', next: '', conf: '' })
   const [passwordError, setPasswordError] = useState('')
   const [passwordSaved, setPasswordSaved] = useState('')
@@ -100,6 +106,17 @@ export default function Settings() {
           </Button>
         </form>
       </Card>
+      <Card title="Welcome setup">
+        <p className="small muted">
+          {learner && !learner.skipped
+            ? `${ROLES.find((r) => r.id === learner.role)?.label ?? 'Learner'} · ${LEVELS.find((l) => l.id === learner.level)?.label ?? ''}${learner.grade ? ` · ${learner.grade}` : ''}`
+            : 'Tell StudySentro who you are and what you study.'}
+        </p>
+        <Button size="sm" onClick={() => setRedo(-1)}>
+          {learner && !learner.skipped ? 'Change my answers' : 'Do the welcome setup'}
+        </Button>
+      </Card>
+      {redo === -1 && <Onboarding onDone={() => setRedo(redo - 1)} />}
       <Card title="Appearance">
         <div className="chips" role="group" aria-label="Theme">
           {(['light', 'dark'] as const).map((t) => (

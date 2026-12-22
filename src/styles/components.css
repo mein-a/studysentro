@@ -1803,3 +1803,73 @@ textarea {
   gap: 4px;
   width: 100%;
 }
+
+/* Welcome setup (onboarding) */
+.onb-back {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: var(--bg, var(--surface-2));
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  padding: 24px 14px;
+}
+.onb {
+  width: 100%;
+  max-width: 760px;
+  align-self: flex-start;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 24px;
+}
+.onb h1 {
+  margin: 14px 0 6px;
+  font-size: 1.5rem;
+}
+.onb-bar {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--primary);
+}
+.onb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+.onb-choice {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  padding: 12px 14px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.onb-choice:hover {
+  border-color: var(--primary);
+}
+.onb-choice[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1px var(--primary) inset;
+}
+.onb-icon {
+  font-size: 1.6rem;
+}
+.onb-hint {
+  display: block;
+}
+.link-btn {
+  background: none;
+  border: 0;
+  color: var(--primary);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}

@@ -40,6 +40,7 @@ export const COLLECTIONS: Record<string, TableMap> = {
   topicprogress: { table: 'topic_progress' },
   pet: { table: 'pets' },
   assessment: { table: 'assessments' },
+  profile: { table: 'learner_profiles' },
   setting: { table: 'settings', nullable: ['examDate'] },
 }
 
