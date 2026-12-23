@@ -194,7 +194,7 @@ starts again. Close signs out and goes to the home page. The result lists streng
 (`src/data/recommendations.ts`).
 
 The starting tests run in exam mode: a full-screen page of their own, interruptions counted, and the test saved as a focus
-session so it shows in the Study habits check-up. Emergency exit discards the test. The answers are saved as a `learner_profiles` row (migration `0005_learner_profiles.sql`,
+session so it shows in the Study habits check-up. The answers are saved as a `learner_profiles` row (migration `0005_learner_profiles.sql`,
 applied) and synced like the other data. The tutorial follows afterwards, except when the person goes straight to the
 test.
 

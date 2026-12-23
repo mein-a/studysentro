@@ -299,17 +299,6 @@ export default function StartingTest() {
                 Return to full screen
               </Button>
             )}
-            <Button
-              size="sm"
-              variant="danger"
-              onClick={() =>
-                confirm(
-                  'Emergency exit? Nothing from this test is saved, and the setup starts again.',
-                ) && (pendingSetup.clear(), setMode('menu'))
-              }
-            >
-              Emergency exit
-            </Button>
           </div>
         </header>
         {notice && (
