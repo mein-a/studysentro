@@ -16,6 +16,8 @@ import { useAuth } from '../../hooks/useAuth'
 import { taskService } from '../../services/taskService'
 import { subjectService } from '../../services/subjectService'
 import { resourceService } from '../../services/resourceService'
+import { examService } from '../../services/classworkService'
+import { countdown } from '../ClassUpdates/ClassUpdates'
 import { eventService } from '../../services/eventService'
 import { parseICS } from '../../utils/ics'
 import type { Task } from '../../types/task'
@@ -121,6 +123,10 @@ export default function Dashboard() {
 
   // ---- values worked out from the saved data ----
   // Pending tasks, earliest due date first.
+  const upcomingExams = examService
+    .list(userId)
+    .filter((e) => e.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date))
   const pending = tasks
     .filter((t) => t.status === 'pending')
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
@@ -152,6 +158,43 @@ export default function Dashboard() {
         </div>
       </div>
       <ErrorMessage message={errorMessage} />
+      {/* Upcoming exams from Class updates, with a reminder when one is close */}
+      {upcomingExams.length > 0 && (
+        <div className="s12">
+          <Card
+            title="Upcoming exams"
+            action={<Link to="/app/plan?tab=classes">Class updates</Link>}
+          >
+            {upcomingExams.slice(0, 4).map((e) => {
+              const left = Math.round(
+                (new Date(e.date + 'T00:00').getTime() - new Date(today + 'T00:00').getTime()) /
+                  86_400_000,
+              )
+              const todays = tasks.filter(
+                (t) =>
+                  t.status !== 'completed' &&
+                  t.dueDate === today &&
+                  t.title.startsWith(`${e.subjectName}: `),
+              )
+              return (
+                <div key={e.id} className="list-item">
+                  <div className="t">
+                    <div>
+                      {left <= 3 ? '⏰ ' : '📅 '}
+                      <strong>{e.subjectName || 'Exam'}</strong>: {e.title}
+                    </div>
+                    <div className="small muted">
+                      {e.date}
+                      {e.time ? ` ${e.time}` : ''} · {countdown(e.date)}
+                      {left <= 3 && todays.length > 0 ? ` · Today: ${todays[0].title}` : ''}
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </Card>
+        </div>
+      )}
       {/* Shortcut to the new Focus Lock sessions */}
       <div className="s12">
         <Card

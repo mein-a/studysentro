@@ -41,6 +41,8 @@ export const COLLECTIONS: Record<string, TableMap> = {
   pet: { table: 'pets' },
   assessment: { table: 'assessments' },
   profile: { table: 'learner_profiles' },
+  exam: { table: 'exams' },
+  grade: { table: 'grades' },
   setting: { table: 'settings', nullable: ['examDate'] },
 }
 

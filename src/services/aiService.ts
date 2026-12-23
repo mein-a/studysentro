@@ -1,4 +1,5 @@
 import { cloudEnabled, supabase } from './cloud'
+import type { Found } from '../utils/classUpdates'
 import type { QuestionDraft } from '../utils/ruleQuestions'
 
 /**
@@ -111,4 +112,15 @@ export interface AiGrade {
 /** Grades a teach-back explanation against the topic text. */
 export async function aiGrade(title: string, text: string, answer: string): Promise<AiGrade> {
   return call<AiGrade>({ task: 'grade', title, text, answer })
+}
+
+/** Reads a message from a teacher or class and returns the exams, scores and due dates in it. */
+export async function aiExtract(text: string, subjects: string[], today: string): Promise<Found[]> {
+  const out = await call<{ items: Omit<Found, 'snippet'>[] }>({
+    task: 'extract',
+    text,
+    subjects,
+    today,
+  })
+  return out.items.map((i) => ({ ...i, topics: i.topics ?? [], snippet: '' }))
 }

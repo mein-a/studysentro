@@ -204,3 +204,17 @@ Starting a quiz from the Quizzes tab now opens it as a focus session on its own 
 full screen automatically, hides the rest of the app, and counts every time you leave it (another tab, another window,
 or leaving full screen). Those interruptions show in the quiz report and in the focus part of the Study habits check-up.
 The time limit is 2 minutes per question (at least 10). The score is also kept in the deck's quiz history.
+
+## Class updates (exams, scores, school accounts)
+
+**Plan & Progress → Class updates.** Paste a message from a teacher (a Teams post, Messenger chat, email, Classroom announcement or a score) and press *Read this message*. StudySentro finds exams, scores and due dates, you check and correct them, and then:
+
+- **Exam found** → it goes on your calendar, a study plan is added to your tasks (learn → quiz yourself → timed practice → light review, built from the days left, your weak topics and your weakest study habit), the Dashboard shows an **Upcoming exams** card with a countdown and a reminder (⏰) when it is 3 days away or less, and the page suggests the best way to prepare.
+- **Score found** → saved as a class score; **Progress → Scores from class** charts it over time and per subject.
+- **Due date found** → becomes a task.
+
+Reading: cloud AI first when it is on (Edge Function task `extract`), otherwise the built-in rule-based reader (works offline; tested on many date and score formats). Adding the same item twice is skipped.
+
+**School connections (optional, need your own keys).** *Sync Google Classroom* and *Sync Microsoft Teams* read scores, due dates and (Classroom) announcements, and fill the same review list. Set `VITE_GOOGLE_CLIENT_ID` and `VITE_MS_CLIENT_ID` (see `.env.example`); the buttons stay disabled without them. They run only when you press the button; a browser app cannot sync in the background. Messenger, WhatsApp and similar apps do not let other apps read chats, so use copy and paste. Teams channel messages need administrator consent, so paste those; the Teams connector reads assignments and scores. The connectors follow the providers' documentation but have not been run against a real school account, and many schools require an administrator to approve third-party apps.
+
+Run `supabase/migrations/0006_class_updates.sql` and deploy the updated `study-ai` function.

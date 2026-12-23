@@ -22,6 +22,7 @@ import {
   reviewService,
   todayString,
 } from '../../services/studyService'
+import { gradeService } from '../../services/classworkService'
 import { subjectService } from '../../services/subjectService'
 import { taskService } from '../../services/taskService'
 import { isLearned } from '../../utils/recall'
@@ -222,7 +223,33 @@ export default function ProgressCharts() {
       })
     const skills = tests.filter((t) => kindOf(t) === 'skills').at(-1)
 
+    // Scores received in class (from Class updates), in time order, as percentages.
+    const gradeList = gradeService
+      .list(userId)
+      .filter((g) => !subjectId || g.subjectId === subjectId)
+      .sort((a, b) => a.date.localeCompare(b.date))
+    const classScores: ChartPoint[] = gradeList.slice(-10).map((g) => {
+      const pct = Math.round((g.score / (g.max || 1)) * 100)
+      return {
+        label: g.date.slice(5),
+        value: pct,
+        tip: `${g.date}: ${g.subjectName ? g.subjectName + ' · ' : ''}${g.title}, ${g.score}/${g.max} (${pct}%)`,
+      }
+    })
+    const bySubject = new Map<string, number[]>()
+    gradeList.forEach((g) => {
+      const k = g.subjectName || 'Other'
+      bySubject.set(k, [...(bySubject.get(k) ?? []), (g.score / (g.max || 1)) * 100])
+    })
+    const classAverages = [...bySubject].map(([label, v]) => ({
+      label,
+      value: Math.round(v.reduce((a, b) => a + b, 0) / v.length),
+      note: `${v.length} score${v.length === 1 ? '' : 's'}`,
+    }))
+
     return {
+      classScores,
+      classAverages,
       retention,
       testRows,
       skills,
@@ -291,6 +318,22 @@ export default function ProgressCharts() {
       )}
 
       <div className="chart-grid">
+        <ChartBox
+          title="Scores from class"
+          note="latest 10, in % (from Class updates)"
+          empty={
+            d.classScores.length === 0
+              ? 'No class scores yet. Add them in Plan & Progress, Class updates.'
+              : undefined
+          }
+        >
+          <LineChart
+            data={d.classScores}
+            summary={`Class scores over time, ${d.classScores.length} scores, latest ${d.classScores.at(-1)?.value ?? 0} percent.`}
+          />
+          <HBars rows={d.classAverages} />
+        </ChartBox>
+
         <ChartBox
           title="Focus time per day"
           note="minutes, last 14 days"

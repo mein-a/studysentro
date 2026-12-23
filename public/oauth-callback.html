@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Signing in…</title>
+<p>Signing in… you can close this window.</p>
+<script>
+  // Hands the sign-in result (code or error in the address) back to StudySentro, then closes.
+  if (window.opener) {
+    window.opener.postMessage({ type: 'studysentro-oauth', search: location.search }, location.origin)
+    window.close()
+  }
+</script>
