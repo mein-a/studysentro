@@ -192,3 +192,10 @@ There is no skip: until the thinking-skills check is finished, only the test pag
 and tips to improve, `src/data/recommendations.ts`). The answers are saved when the test step is reached. The answers are saved as a `learner_profiles` row (migration `0005_learner_profiles.sql`,
 applied) and synced like the other data. The tutorial follows afterwards, except when the person goes straight to the
 test.
+
+## Quizzes open in exam mode (focus lock)
+
+Starting a quiz from the Quizzes tab now opens it as a focus session on its own full-screen page (`/focus`): it asks for
+full screen automatically, hides the rest of the app, and counts every time you leave it (another tab, another window,
+or leaving full screen). Those interruptions show in the quiz report and in the focus part of the Study habits check-up.
+The time limit is 2 minutes per question (at least 10). The score is also kept in the deck's quiz history.

@@ -4,7 +4,7 @@ import Button from '../../components/common/Button'
 import { useAuth } from '../../hooks/useAuth'
 import { focusReportService, focusService, markService } from '../../services/focusService'
 import { uid } from '../../services/store'
-import { logReview } from '../../services/studyService'
+import { logReview, quizService } from '../../services/studyService'
 import type { ActiveFocus, FocusReport, Interruption } from '../../types/focus'
 import { readingDocs } from '../../utils/focusMaterials'
 import { formatUsed } from '../StudyTools/FocusSetup'
@@ -101,6 +101,14 @@ export default function FocusSession() {
     }
     try {
       focusReportService.add(s.userId, result)
+      // A quiz on one deck (from the Quizzes tab) also keeps its score in that deck's history.
+      if (s.kind === 'quiz' && s.materials.length === 1 && s.materials[0].type === 'deck')
+        quizService.add(s.userId, {
+          deckId: s.materials[0].id,
+          score: result.score,
+          total: result.total,
+          takenAt: result.startedAt,
+        })
     } catch {
       /* the report is still shown even if it cannot be saved */
     }

@@ -45,7 +45,7 @@ export default function StudyHub({
         <Notes subjectId={subjectId} />
       </section>
       <details className="fold" key={quizDeckId} open={!!quizDeckId}>
-        <summary>Practice quiz from a flashcard deck (no timer lock)</summary>
+        <summary>Quick quiz from a flashcard deck (opens full screen)</summary>
         <Quizzes presetDeckId={quizDeckId} subjectId={subjectId} />
       </details>
     </div>
