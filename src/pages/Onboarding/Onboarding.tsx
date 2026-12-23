@@ -102,13 +102,10 @@ export default function Onboarding({
           <span className="small muted">
             Step {step + 1} of {STEPS}
           </span>
-          {old ? (
-            <button type="button" className="link-btn" onClick={() => onDone()}>
-              Close
-            </button>
-          ) : (
-            <span />
-          )}
+          {/* Close leaves the setup and goes back to the home page. The setup comes back next time the app is opened. */}
+          <button type="button" className="link-btn" onClick={() => navigate('/')}>
+            Close
+          </button>
         </div>
         <progress className="onb-bar" value={step + 1} max={STEPS} aria-label="Setup progress" />
 
@@ -245,9 +242,6 @@ export default function Onboarding({
               <Button variant="primary" onClick={startTest}>
                 Take the thinking-skills check now
               </Button>
-              {old && !testOnly && (
-                <Button onClick={() => onDone()}>Save my answers and close</Button>
-              )}
             </div>
           </>
         )}
