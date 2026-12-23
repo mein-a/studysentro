@@ -7,9 +7,7 @@ import Tour from '../common/Tour'
 import { NAV } from './nav'
 import { useAuth } from '../../hooks/useAuth'
 import { focusService } from '../../services/focusService'
-import { profileService } from '../../services/profileService'
-import { assessmentService } from '../../services/assessmentService'
-import { kindOf } from '../../types/assessment'
+import { pendingSetup, profileService } from '../../services/profileService'
 import Onboarding from '../../pages/Onboarding/Onboarding'
 /**
  * The frame around every logged-in page: sidebar on the left, header on top, the page itself below.
@@ -41,7 +39,7 @@ export default function MainLayout() {
       return n
     })
   // Set to true the moment the welcome setup is finished, so the page updates at once.
-  const [onboarded, setOnboarded] = useState(false)
+  const [, setOnboarded] = useState(false)
   // The first-time tutorial: opens by itself once per user, and again from the ? button or Settings.
   const tourKey = user ? `ss.tourDone.${user.id}` : ''
   const [tour, setTour] = useState(() => {
@@ -66,13 +64,11 @@ export default function MainLayout() {
   }
   // Not logged in: go to the login page instead.
   if (!user) return <Navigate to="/login" replace />
-  // First visit: the welcome setup comes before the dashboard (and before the tutorial).
-  if (!onboarded && !profileService.get(user.id))
-    return <Onboarding onDone={() => setOnboarded(true)} />
-  // The starting test is part of the setup: until the thinking-skills check is done, only the test page opens.
+  // First visit: the welcome setup comes before the dashboard (and before the tutorial). The profile is saved only
+  // when the starting test is finished, so until then only the test page (with answers waiting) may open.
   const onTestPage = pathname === '/app/plan' && search.includes('tab=test')
-  if (!onTestPage && !assessmentService.list(user.id).some((r) => kindOf(r) === 'skills'))
-    return <Onboarding testOnly onDone={() => setOnboarded(true)} />
+  if (!profileService.get(user.id) && !(onTestPage && pendingSetup.get()))
+    return <Onboarding onDone={() => setOnboarded(true)} />
   // A focus session is running: every other section is locked, so go back to the session.
   if (focusService.active(user.id)) return <Navigate to="/focus" replace />
   // The page name, used as a hidden heading for screen readers.

@@ -7,7 +7,10 @@ import TestFigure from '../../components/charts/TestFigure'
 import { useAuth } from '../../hooks/useAuth'
 import { assessmentService } from '../../services/assessmentService'
 import { logReview, questionService, shuffle } from '../../services/studyService'
+import { focusReportService } from '../../services/focusService'
+import { pendingSetup } from '../../services/profileService'
 import { subjectService } from '../../services/subjectService'
+import type { Interruption } from '../../types/focus'
 import { kindOf } from '../../types/assessment'
 import type { AssessmentResult, GroupScore, TestItem, TestKind } from '../../types/assessment'
 import { makeIqStyleTest } from '../../utils/iqStyleTest'
@@ -43,6 +46,10 @@ export default function StartingTest() {
   const [result, setResult] = useState<AssessmentResult | null>(null)
   const [count, setCount] = useState(20)
   const [hidden, setHidden] = useState(false) // memory puzzle: the digits are hidden now
+  // Exam mode: every time the person leaves the test page is counted (and saved with the focus habits).
+  const [interruptions, setInterruptions] = useState<Interruption[]>([])
+  const [notice, setNotice] = useState('')
+  const [isFull, setIsFull] = useState(!!document.fullscreenElement)
 
   const subjects = subjectService.list(userId)
   const bank = useMemo(() => {
@@ -90,6 +97,10 @@ export default function StartingTest() {
     setIndex(0)
     setHidden(false)
     setStartedAt(Date.now())
+    setInterruptions([])
+    setNotice('')
+    // Exam mode: ask for full screen (the click that started the test is the permission the browser needs).
+    document.documentElement.requestFullscreen?.().catch(() => undefined)
     setMode('run')
   }
 
@@ -105,6 +116,57 @@ export default function StartingTest() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Exam mode while the test runs: count every time the person leaves, and warn before the page is closed.
+  useEffect(() => {
+    if (mode !== 'run') return
+    let away: { since: number; cause: Interruption['cause'] } | null = null
+    const add = (entry: Interruption, text: string) => {
+      setInterruptions((list) => [...list, entry])
+      setNotice(text)
+    }
+    const leave = (cause: Interruption['cause']) => {
+      if (!away) away = { since: Date.now(), cause }
+      else if (cause === 'tab') away.cause = 'tab'
+    }
+    const back = () => {
+      if (!away) return
+      const seconds = Math.max(1, Math.round((Date.now() - away.since) / 1000))
+      add(
+        { at: new Date(away.since).toISOString(), seconds, cause: away.cause },
+        `Welcome back. You were away for ${seconds} second${seconds === 1 ? '' : 's'}; it was recorded.`,
+      )
+      away = null
+    }
+    const onVisibility = () => (document.hidden ? leave('tab') : back())
+    const onBlur = () => leave('window')
+    const onFocus = () => !document.hidden && back()
+    const onFull = () => {
+      const full = !!document.fullscreenElement
+      setIsFull(full)
+      if (!full)
+        add(
+          { at: new Date().toISOString(), seconds: 1, cause: 'fullscreen' },
+          'You left full screen; it was recorded. Press the button to go back.',
+        )
+    }
+    // Closing or reloading mid-test asks first; if it is closed anyway, nothing is saved.
+    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault()
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('blur', onBlur)
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('fullscreenchange', onFull)
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('blur', onBlur)
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('fullscreenchange', onFull)
+      window.removeEventListener('beforeunload', onBeforeUnload)
+      // The test is over (or left): leave full screen without counting it.
+      if (document.fullscreenElement) document.exitFullscreen?.().catch(() => undefined)
+    }
+  }, [mode])
 
   // Memory puzzles show their digits for a few seconds, then hide them.
   const current = items[index]
@@ -174,6 +236,28 @@ export default function StartingTest() {
       topics: [...topics.values()],
       missed,
     })
+    // The test counts as a focus session, so its interruptions show up in the Study habits check-up.
+    try {
+      focusReportService.add(userId, {
+        kind: 'quiz',
+        subjectName: 'Starting test',
+        materialTitles: [KIND_LABEL[kind]],
+        minutes: Math.max(1, Math.round((Date.now() - startedAt) / 60000)),
+        usedSeconds: Math.round((Date.now() - startedAt) / 1000),
+        endedBy: 'submitted',
+        startedAt: new Date(startedAt).toISOString(),
+        interruptions,
+        score: correct,
+        total: items.length,
+        highlights: 0,
+        annotations: [],
+        missed: [],
+      })
+    } catch {
+      /* the result is still shown */
+    }
+    // Finishing the thinking-skills check completes the welcome setup: its answers are saved now.
+    if (kind === 'skills') pendingSetup.commit(userId)
     setResult(record)
     setVersion((v) => v + 1)
     setMode('result')
@@ -186,58 +270,99 @@ export default function StartingTest() {
     else setIndex(index + 1)
   }
 
-  // ---------- running ----------
+  // ---------- running (exam mode: a full-screen page of its own) ----------
   if (mode === 'run' && current) {
     const showing = current.show && !hidden
     return (
-      <Card title={`${KIND_LABEL[kind]}: question ${index + 1} of ${items.length}`}>
-        <progress value={index} max={items.length} style={{ width: '100%' }} />
-        <p className="small muted">
-          {current.group}
-          {current.topic ? ` · ${current.topic}` : ''}
-        </p>
-        {showing ? (
-          <div role="status" aria-live="polite" style={{ textAlign: 'center', padding: '24px 0' }}>
-            <p className="small muted">Remember this sequence…</p>
-            <p style={{ fontSize: '2rem', letterSpacing: 4, fontWeight: 700 }}>{current.show}</p>
-          </div>
-        ) : (
-          <>
-            <h3 style={{ overflowWrap: 'anywhere' }}>{current.prompt}</h3>
-            {current.figure && (
-              <div style={{ margin: '8px 0' }}>
-                <TestFigure figure={current.figure} label="The puzzle picture" />
-              </div>
-            )}
-            <div className={current.optionFigures ? 'fig-options' : 'grid'} style={{ gap: 8 }}>
-              {current.options.map((o) => (
-                <Button key={o} onClick={() => answer(o)} style={{ textAlign: 'left' }}>
-                  {current.optionFigures?.[o] ? (
-                    <span className="fig-opt">
-                      <strong>{o}</strong>
-                      <TestFigure figure={current.optionFigures[o]} label={`Option ${o}`} />
-                    </span>
-                  ) : (
-                    o
-                  )}
-                </Button>
-              ))}
-            </div>
-            <div className="row" style={{ marginTop: 12 }}>
-              <Button size="sm" onClick={() => answer('')}>
-                Skip
-              </Button>
+      <div
+        className="focus-wrap exam-wrap"
+        role="dialog"
+        aria-modal="true"
+        aria-label={KIND_LABEL[kind]}
+      >
+        <header className="focus-top">
+          <strong>
+            {KIND_LABEL[kind]}: question {index + 1} of {items.length}
+          </strong>
+          <div className="row">
+            <span className="tag" title="Times you left this page">
+              Interruptions: {interruptions.length}
+            </span>
+            {!isFull && document.fullscreenEnabled && (
               <Button
                 size="sm"
-                variant="danger"
-                onClick={() => confirm('Stop this test? Nothing is saved.') && setMode('menu')}
+                variant="accent"
+                onClick={() =>
+                  document.documentElement.requestFullscreen?.().catch(() => undefined)
+                }
               >
-                Stop test
+                Return to full screen
               </Button>
-            </div>
-          </>
+            )}
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() =>
+                confirm(
+                  'Emergency exit? Nothing from this test is saved, and the setup starts again.',
+                ) && (pendingSetup.clear(), setMode('menu'))
+              }
+            >
+              Emergency exit
+            </Button>
+          </div>
+        </header>
+        {notice && (
+          <div className="focus-notice" role="status" onClick={() => setNotice('')}>
+            {notice}
+          </div>
         )}
-      </Card>
+        <div className="focus-body" style={{ maxWidth: 820 }}>
+          <progress value={index} max={items.length} style={{ width: '100%' }} />
+          <p className="small muted">
+            {current.group}
+            {current.topic ? ` · ${current.topic}` : ''}
+          </p>
+          {showing ? (
+            <div
+              role="status"
+              aria-live="polite"
+              style={{ textAlign: 'center', padding: '24px 0' }}
+            >
+              <p className="small muted">Remember this sequence…</p>
+              <p style={{ fontSize: '2rem', letterSpacing: 4, fontWeight: 700 }}>{current.show}</p>
+            </div>
+          ) : (
+            <>
+              <h3 style={{ overflowWrap: 'anywhere' }}>{current.prompt}</h3>
+              {current.figure && (
+                <div style={{ margin: '8px 0' }}>
+                  <TestFigure figure={current.figure} label="The puzzle picture" />
+                </div>
+              )}
+              <div className={current.optionFigures ? 'fig-options' : 'grid'} style={{ gap: 8 }}>
+                {current.options.map((o) => (
+                  <Button key={o} onClick={() => answer(o)} style={{ textAlign: 'left' }}>
+                    {current.optionFigures?.[o] ? (
+                      <span className="fig-opt">
+                        <strong>{o}</strong>
+                        <TestFigure figure={current.optionFigures[o]} label={`Option ${o}`} />
+                      </span>
+                    ) : (
+                      o
+                    )}
+                  </Button>
+                ))}
+              </div>
+              <div className="row" style={{ marginTop: 12 }}>
+                <Button size="sm" onClick={() => answer('')}>
+                  Skip
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
     )
   }
 
@@ -277,6 +402,10 @@ export default function StartingTest() {
                     ? `${score - pct(previous.correct, previous.total) >= 0 ? '+' : ''}${score - pct(previous.correct, previous.total)} points since your last ${KIND_LABEL[kindOf(result)].toLowerCase()}${base && base.id !== previous.id ? `, ${score - pct(base.correct, base.total) >= 0 ? '+' : ''}${score - pct(base.correct, base.total)} since your starting test` : ''}.`
                     : 'Saved.'}{' '}
                 Took {Math.max(1, Math.round(result.seconds / 60))} min.
+              </p>
+              <p className="small muted">
+                Interruptions during the test: <strong>{interruptions.length}</strong> (counted in
+                your focus habits).
               </p>
               {kindOf(result) === 'skills' && (
                 <p className="small muted">

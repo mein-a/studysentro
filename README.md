@@ -188,8 +188,13 @@ The first time someone opens the app, a full-screen **welcome setup** comes befo
 4. First subjects (tap suggestions for your level or type your own; they are created for you)
 5. The thinking-skills check (required): "Take the thinking-skills check now" opens it and starts it
 
-There is no skip: until the thinking-skills check is finished, only the test page opens (the result lists strengths, weaknesses
-and tips to improve, `src/data/recommendations.ts`). The answers are saved when the test step is reached. The answers are saved as a `learner_profiles` row (migration `0005_learner_profiles.sql`,
+There is no skip. The answers wait in the browser tab (`pendingSetup` in `profileService.ts`) and are saved to the account
+(profile and subjects) only when the thinking-skills check is finished, so quitting halfway saves nothing and the setup
+starts again. Close signs out and goes to the home page. The result lists strengths, weaknesses and tips
+(`src/data/recommendations.ts`).
+
+The starting tests run in exam mode: a full-screen page of their own, interruptions counted, and the test saved as a focus
+session so it shows in the Study habits check-up. Emergency exit discards the test. The answers are saved as a `learner_profiles` row (migration `0005_learner_profiles.sql`,
 applied) and synced like the other data. The tutorial follows afterwards, except when the person goes straight to the
 test.
 

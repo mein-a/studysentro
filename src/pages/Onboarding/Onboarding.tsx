@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import Button from '../../components/common/Button'
 import { useAuth } from '../../hooks/useAuth'
 import { GOALS, LEVELS, ROLES, ideasFor, type Choice } from '../../data/onboarding'
-import { profileService } from '../../services/profileService'
+import { pendingSetup } from '../../services/profileService'
 import { subjectService } from '../../services/subjectService'
 
 /** One big tappable card (used for role, level and goals). */
@@ -26,22 +26,15 @@ function ChoiceCard({ c, on, onClick }: { c: Choice; on: boolean; onClick: () =>
  * who you are, what level you study at, what you want, your first subjects, and an offer to take the
  * starting test. Everything can be skipped, and it can be redone from Settings.
  */
-export default function Onboarding({
-  onDone,
-  testOnly = false,
-}: {
-  onDone: (startedTest?: boolean) => void
-  testOnly?: boolean // answers are saved already, only the starting test is left
-}) {
+export default function Onboarding({ onDone }: { onDone: () => void }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const userId = user!.id
-  const old = profileService.get(userId)
-  const [step, setStep] = useState(testOnly ? 4 : 0)
-  const [role, setRole] = useState(old?.role ?? '')
-  const [level, setLevel] = useState(old?.level ?? '')
-  const [grade, setGrade] = useState(old?.grade ?? '')
-  const [goals, setGoals] = useState<string[]>(old?.goals ?? [])
+  const [step, setStep] = useState(0)
+  const [role, setRole] = useState('')
+  const [level, setLevel] = useState('')
+  const [grade, setGrade] = useState('')
+  const [goals, setGoals] = useState<string[]>([])
   const [subjects, setSubjects] = useState<string[]>([])
   const [typed, setTyped] = useState('')
 
@@ -56,33 +49,21 @@ export default function Onboarding({
         ? "What is your child's level?"
         : 'What level are you at?'
 
-  /** Saves the answers and creates the chosen subjects. Runs when the test step is reached, so nothing is lost. */
-  const commit = () => {
-    profileService.save(userId, {
-      role,
-      level,
-      grade,
-      goals,
-      skipped: false,
-      completedAt: new Date().toISOString(),
-    })
-    const have = new Set(subjectService.list(userId).map((s) => s.name.toLowerCase()))
-    subjects
-      .filter((n) => !have.has(n.toLowerCase()))
-      .forEach((name) => subjectService.add(userId, { name, description: '' }))
-  }
-
-  /** Close: keep the answers given so far, sign out and go to the home page. Logging in again continues. */
+  /** Close: nothing is saved, sign out and go to the home page. Logging in again starts the setup again. */
   const closeSetup = () => {
-    if (role && level && step >= 3) commit()
+    pendingSetup.clear()
     navigate('/')
     // Sign out only after the home page has opened, or the app would redirect to the login page.
     setTimeout(logout, 100)
   }
 
-  /** Opens the starting test and starts it. */
+  /**
+   * Opens the starting test and starts it. The answers wait in this tab and are saved to the account only
+   * when the test is finished, so quitting halfway saves nothing.
+   */
   const startTest = () => {
-    onDone(true)
+    pendingSetup.save({ role, level, grade, goals, subjects })
+    onDone()
     try {
       sessionStorage.setItem('ss.autoStart', 'skills')
     } catch {
@@ -121,8 +102,8 @@ export default function Onboarding({
           <>
             <h1>Welcome to StudySentro, {user!.firstName}! 👋</h1>
             <p className="muted">
-              A few quick questions so the app fits you. It takes about a minute, and you can change
-              your answers later in Settings.
+              A few quick questions so the app fits you. It takes about a minute, then a short
+              starting test.
             </p>
             <h2>Who are you?</h2>
             <div className="onb-grid">
@@ -263,7 +244,6 @@ export default function Onboarding({
               variant="primary"
               disabled={!canNext}
               onClick={() => {
-                if (step === 3) commit()
                 setStep(step + 1)
               }}
             >
@@ -272,7 +252,7 @@ export default function Onboarding({
           </div>
         )}
         {step === 4 && (
-          <div style={{ marginTop: 18 }} hidden={testOnly}>
+          <div style={{ marginTop: 18 }}>
             <Button variant="ghost" onClick={() => setStep(3)}>
               Back
             </Button>

@@ -1873,3 +1873,9 @@ textarea {
   font: inherit;
   text-decoration: underline;
 }
+.exam-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  overflow-y: auto;
+}
