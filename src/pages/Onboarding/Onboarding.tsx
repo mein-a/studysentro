@@ -33,7 +33,7 @@ export default function Onboarding({
   onDone: (startedTest?: boolean) => void
   testOnly?: boolean // answers are saved already, only the starting test is left
 }) {
-  const { user } = useAuth()
+  const { user, logout } = useAuth()
   const navigate = useNavigate()
   const userId = user!.id
   const old = profileService.get(userId)
@@ -72,6 +72,14 @@ export default function Onboarding({
       .forEach((name) => subjectService.add(userId, { name, description: '' }))
   }
 
+  /** Close: keep the answers given so far, sign out and go to the home page. Logging in again continues. */
+  const closeSetup = () => {
+    if (role && level && step >= 3) commit()
+    navigate('/')
+    // Sign out only after the home page has opened, or the app would redirect to the login page.
+    setTimeout(logout, 100)
+  }
+
   /** Opens the starting test and starts it. */
   const startTest = () => {
     onDone(true)
@@ -102,8 +110,8 @@ export default function Onboarding({
           <span className="small muted">
             Step {step + 1} of {STEPS}
           </span>
-          {/* Close leaves the setup and goes back to the home page. The setup comes back next time the app is opened. */}
-          <button type="button" className="link-btn" onClick={() => navigate('/')}>
+          {/* Close signs out and goes to the home page. Logging in again continues the setup (at the test once the answers are in). */}
+          <button type="button" className="link-btn" onClick={closeSetup}>
             Close
           </button>
         </div>
