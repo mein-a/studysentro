@@ -207,7 +207,7 @@ The time limit is 2 minutes per question (at least 10). The score is also kept i
 
 ## Class updates (exams, scores, school accounts)
 
-**Plan & Progress → Class updates.** Paste a message from a teacher (a Teams post, Messenger chat, email, Classroom announcement or a score) and press *Read this message*. StudySentro finds exams, scores and due dates, you check and correct them, and then:
+**Plan & Progress → Calendar & tasks** (the Class updates section under the planner). Paste a message from a teacher (a Teams post, Messenger chat, email, Classroom announcement or a score) and press *Read this message*. StudySentro finds exams, scores and due dates, you check and correct them, and then:
 
 - **Exam found** → it goes on your calendar, a study plan is added to your tasks (learn → quiz yourself → timed practice → light review, built from the days left, your weak topics and your weakest study habit), the Dashboard shows an **Upcoming exams** card with a countdown and a reminder (⏰) when it is 3 days away or less, and the page suggests the best way to prepare.
 - **Score found** → saved as a class score; **Progress → Scores from class** charts it over time and per subject.

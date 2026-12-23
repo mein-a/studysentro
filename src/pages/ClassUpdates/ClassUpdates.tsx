@@ -207,7 +207,7 @@ export default function ClassUpdates() {
 
   return (
     <div className="grid" style={{ gap: 16 }}>
-      <Card title="Class updates">
+      <Card title="Class updates (exams and scores from your teachers)">
         <p className="small muted">
           Paste a message from a teacher or classmate: a Teams post, a Messenger chat, an email, a
           Classroom announcement, or a score. StudySentro finds exam dates and scores, puts exams on

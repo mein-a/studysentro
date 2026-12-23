@@ -323,7 +323,7 @@ export default function ProgressCharts() {
           note="latest 10, in % (from Class updates)"
           empty={
             d.classScores.length === 0
-              ? 'No class scores yet. Add them in Plan & Progress, Class updates.'
+              ? 'No class scores yet. Add them under the planner (Class updates).'
               : undefined
           }
         >

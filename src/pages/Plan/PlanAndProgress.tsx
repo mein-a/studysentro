@@ -8,8 +8,6 @@ import ClassUpdates from '../ClassUpdates/ClassUpdates'
 const TABS = [
   { id: 'plan', label: 'Calendar & tasks' },
   { id: 'progress', label: 'Progress' },
-  { id: 'classes', label: 'Class updates' },
-  { id: 'test', label: 'Starting test' },
 ] as const
 
 /**
@@ -20,7 +18,7 @@ const TABS = [
 export default function PlanAndProgress() {
   const [params, setParams] = useSearchParams()
   const asked = params.get('tab')
-  const tab = asked === 'progress' || asked === 'test' || asked === 'classes' ? asked : 'plan'
+  const tab = asked === 'progress' || asked === 'test' ? asked : 'plan'
   return (
     <div className="grid">
       <div className="chips" role="tablist" aria-label="Plan and progress">
@@ -38,11 +36,12 @@ export default function PlanAndProgress() {
         ))}
       </div>
       {tab === 'plan' ? (
-        <Planner />
+        <>
+          <Planner />
+          <ClassUpdates />
+        </>
       ) : tab === 'progress' ? (
         <Progress />
-      ) : tab === 'classes' ? (
-        <ClassUpdates />
       ) : (
         <StartingTest />
       )}

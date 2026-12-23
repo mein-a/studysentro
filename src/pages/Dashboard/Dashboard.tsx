@@ -161,10 +161,7 @@ export default function Dashboard() {
       {/* Upcoming exams from Class updates, with a reminder when one is close */}
       {upcomingExams.length > 0 && (
         <div className="s12">
-          <Card
-            title="Upcoming exams"
-            action={<Link to="/app/plan?tab=classes">Class updates</Link>}
-          >
+          <Card title="Upcoming exams" action={<Link to="/app/plan">Class updates</Link>}>
             {upcomingExams.slice(0, 4).map((e) => {
               const left = Math.round(
                 (new Date(e.date + 'T00:00').getTime() - new Date(today + 'T00:00').getTime()) /
