@@ -20,6 +20,9 @@ import { Radar } from '../../components/charts/Charts'
 import HabitArt from '../../components/charts/HabitArt'
 import { habitVisuals } from '../../utils/habitVisuals'
 import ProgressCharts from './ProgressCharts'
+import WeeklySummary from '../../components/study/WeeklySummary'
+import MistakeNotebook from '../../components/study/MistakeNotebook'
+import GradeCalculator from '../../components/study/GradeCalculator'
 
 /** Colour class for a 0-100 score. */
 const tone = (score: number) => (score >= 75 ? 'good' : score >= 50 ? 'mid' : 'low')
@@ -129,6 +132,7 @@ export default function Progress() {
 
   return (
     <div className="grid study-page">
+      <WeeklySummary />
       <ProgressCharts />
       <Card title="Retention score">
         {nothingYet ? (
@@ -348,6 +352,8 @@ export default function Progress() {
           )
         })}
       </Card>
+      <MistakeNotebook />
+      <GradeCalculator />
     </div>
   )
 }

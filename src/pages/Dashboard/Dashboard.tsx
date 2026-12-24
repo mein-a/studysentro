@@ -7,6 +7,7 @@ import Modal from '../../components/common/Modal'
 import Icon from '../../components/common/Icon'
 import EmptyState from '../../components/feedback/EmptyState'
 import ErrorMessage from '../../components/feedback/ErrorMessage'
+import StudyNowCard from '../../components/study/StudyNowCard'
 import AddEventModal from './AddEventModal'
 import WeekGrid from '../../components/common/WeekGrid'
 import mascot from '../../assets/images/mascot.png'
@@ -17,6 +18,7 @@ import { taskService } from '../../services/taskService'
 import { subjectService } from '../../services/subjectService'
 import { resourceService } from '../../services/resourceService'
 import { examService } from '../../services/classworkService'
+import ExamChecklist from '../../components/study/ExamChecklist'
 import { countdown } from '../ClassUpdates/ClassUpdates'
 import { eventService } from '../../services/eventService'
 import { parseICS } from '../../utils/ics'
@@ -158,6 +160,23 @@ export default function Dashboard() {
         </div>
       </div>
       <ErrorMessage message={errorMessage} />
+      {subjects.length === 0 && (
+        <div className="s12">
+          <Card title="Get started">
+            <ol className="small" style={{ paddingLeft: 18 }}>
+              <li>Create a subject and import a document in Study Session.</li>
+              <li>Study the cards it makes and take a quiz.</li>
+              <li>Paste a teacher's message under the planner to add exams and scores.</li>
+            </ol>
+            <Link className="btn primary sm" to="/app/study-tools?tab=import">
+              Import my first document
+            </Link>
+          </Card>
+        </div>
+      )}
+      <div className="s12">
+        <StudyNowCard />
+      </div>
       {/* Upcoming exams from Class updates, with a reminder when one is close */}
       {upcomingExams.length > 0 && (
         <div className="s12">
@@ -186,6 +205,7 @@ export default function Dashboard() {
                       {left <= 3 && todays.length > 0 ? ` · Today: ${todays[0].title}` : ''}
                     </div>
                   </div>
+                  {left <= 1 && left >= 0 && <ExamChecklist userId={userId} examId={e.id} />}
                 </div>
               )
             })}

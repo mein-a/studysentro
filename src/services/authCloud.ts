@@ -33,6 +33,15 @@ async function loadUser(authUser: {
   return user
 }
 
+/** Thrown when an account exists but its email has not been verified yet; the page then asks for the code. */
+export class NeedsVerification extends Error {
+  email: string
+  constructor(email: string) {
+    super('Enter the 6-digit code we emailed you.')
+    this.email = email
+  }
+}
+
 /** Friendlier wording for the errors Supabase Auth returns. */
 const friendly = (message: string): string => {
   if (/already registered|already been registered/i.test(message))
@@ -69,8 +78,8 @@ export const cloudAuth = {
     // Supabase hides "already registered" by returning a user with no identities.
     if (data.user && data.user.identities?.length === 0)
       throw new Error('An account with this email already exists.')
-    if (!data.session || !data.user)
-      throw new Error('Account created. Check your email to confirm it, then log in.')
+    // The project asks for email verification: a code was emailed, the page asks for it.
+    if (!data.session || !data.user) throw new NeedsVerification(details.email.trim().toLowerCase())
     const user = await loadUser(data.user)
     await pull(user.id)
     return user
@@ -82,11 +91,39 @@ export const cloudAuth = {
       email: email.trim().toLowerCase(),
       password,
     })
+    if (error && /email not confirmed/i.test(error.message)) {
+      await sb().auth.resend({ type: 'signup', email: email.trim().toLowerCase() })
+      throw new NeedsVerification(email.trim().toLowerCase())
+    }
     if (error || !data.user)
       throw new Error(friendly(error?.message ?? 'Incorrect email or password.'))
     const user = await loadUser(data.user)
     await pull(user.id)
     return user
+  },
+
+  /** Checks the 6-digit code from the email. On success the account is verified and logged in. */
+  async verifyEmail(email: string, code: string): Promise<User> {
+    const { data, error } = await sb().auth.verifyOtp({
+      email: email.trim().toLowerCase(),
+      token: code.replace(/\s/g, ''),
+      type: 'signup',
+    })
+    if (error || !data.user || !data.session)
+      throw new Error(
+        /expired|invalid/i.test(error?.message ?? '')
+          ? 'That code is wrong or has expired. Check it or ask for a new one.'
+          : friendly(error?.message ?? 'Could not verify the code.'),
+      )
+    const user = await loadUser(data.user)
+    await pull(user.id)
+    return user
+  },
+
+  /** Sends a new code to the same email address. */
+  async resendCode(email: string): Promise<void> {
+    const { error } = await sb().auth.resend({ type: 'signup', email: email.trim().toLowerCase() })
+    if (error) throw new Error(friendly(error.message))
   },
 
   /** Logs out and removes the local copy of the data from this device. */

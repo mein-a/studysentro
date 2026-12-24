@@ -4,7 +4,13 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import Input from '../../components/common/Input'
 import Button from '../../components/common/Button'
 import ErrorMessage from '../../components/feedback/ErrorMessage'
-import { authService, validEmail, validatePassword } from '../../services/authService'
+import {
+  authService,
+  NeedsVerification,
+  validEmail,
+  validatePassword,
+} from '../../services/authService'
+import VerifyEmail from './VerifyEmail'
 import { useAuth } from '../../hooks/useAuth'
 // Sign-up page: collects details, validates them, creates the account and opens the app.
 export default function Register() {
@@ -21,7 +27,20 @@ export default function Register() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)
+  // Set when the account needs its email verified: the code screen replaces the form.
+  const [verifyFor, setVerifyFor] = useState('')
   if (user) return <Navigate to="/app" replace />
+  if (verifyFor)
+    return (
+      <VerifyEmail
+        email={verifyFor}
+        onBack={() => setVerifyFor('')}
+        onVerified={(u) => {
+          setUser(u)
+          navigate('/app')
+        }}
+      />
+    )
   // Returns an onChange handler that updates one field of the form.
   const update = (k: string) => (e: { target: { value: string } }) =>
     setValues({ ...values, [k]: e.target.value })
@@ -53,6 +72,7 @@ export default function Register() {
       setUser(await authService.register(values))
       navigate('/app')
     } catch (er) {
+      if (er instanceof NeedsVerification) return setVerifyFor(er.email)
       setFormError((er as Error).message)
     } finally {
       setBusy(false)
@@ -132,8 +152,13 @@ export default function Register() {
             checked={values.agree}
             onChange={(e) => setValues({ ...values, agree: e.target.checked })}
           />
-          I agree to the Terms of Service and Privacy Policy
+          I agree to the Terms of Service and the Privacy Policy
         </label>
+        <p className="small muted" style={{ margin: '0 0 6px 24px' }}>
+          <Link to="/privacy" target="_blank">
+            Read the Privacy page
+          </Link>
+        </p>
         {fieldErrors.agree && (
           <div className="alert" role="alert">
             {fieldErrors.agree}

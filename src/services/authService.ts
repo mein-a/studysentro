@@ -124,3 +124,11 @@ const localAuth = {
 
 /** The account functions the pages use: Supabase Auth when it is connected, otherwise the local stand-in. */
 export const authService: typeof localAuth = cloudEnabled ? cloudAuth : localAuth
+
+/** Email verification (6-digit code). Only Supabase accounts need it; the local stand-in never asks. */
+export const emailVerification = {
+  enabled: cloudEnabled,
+  verify: (email: string, code: string) => cloudAuth.verifyEmail(email, code),
+  resend: (email: string) => cloudAuth.resendCode(email),
+}
+export { NeedsVerification } from './authCloud'

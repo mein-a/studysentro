@@ -218,3 +218,12 @@ Reading: cloud AI first when it is on (Edge Function task `extract`), otherwise 
 **School connections (optional, need your own keys).** *Sync Google Classroom* and *Sync Microsoft Teams* read scores, due dates and (Classroom) announcements, and fill the same review list. Set `VITE_GOOGLE_CLIENT_ID` and `VITE_MS_CLIENT_ID` (see `.env.example`); the buttons stay disabled without them. They run only when you press the button; a browser app cannot sync in the background. Messenger, WhatsApp and similar apps do not let other apps read chats, so use copy and paste. Teams channel messages need administrator consent, so paste those; the Teams connector reads assignments and scores. The connectors follow the providers' documentation but have not been run against a real school account, and many schools require an administrator to approve third-party apps.
 
 Run `supabase/migrations/0006_class_updates.sql` and deploy the updated `study-ai` function.
+
+## Version 1.5 additions
+
+- **Email verification (6-digit code)**: see `docs/EMAIL_SETUP.md` for the three dashboard settings (Confirm email on, code in the template, your own SMTP). Local mode (no Supabase) has no email and skips it.
+- **Log book** (`src/data/logbook.ts`): add an entry at the top for every release and bump `version` in `package.json`; the sidebar shows a dot until the new version is opened.
+- **Study now** (Dashboard): daily goal and streak, best next session for 15/30/60 minutes (same planner as Progress), and a Pomodoro timer.
+- **Progress tab**: *Your week* summary, *Mistake notebook* (wrong quiz answers, re-quiz them) and *Grade calculator*.
+- **Planner**: move a task to another day with its date box; *Reschedule overdue* spreads overdue tasks three a day. **Dashboard**: exam-day checklist the day before and on the day of an exam.
+- **Settings → Your data**: download everything as JSON, or delete the account (needs migration 0007). **/privacy** page.

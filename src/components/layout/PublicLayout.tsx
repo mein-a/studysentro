@@ -4,6 +4,7 @@ import Button from '../common/Button'
 import Icon from '../common/Icon'
 import sun from '../../assets/icons/sun.svg'
 import moon from '../../assets/icons/moon.svg'
+import { APP_VERSION } from '../../data/logbook'
 import { useAuth } from '../../hooks/useAuth'
 /**
  * The frame around the public pages (home, about, support, login, sign up):
@@ -46,7 +47,8 @@ export default function PublicLayout() {
       </header>
       <Outlet />
       <footer className="pub-foot">
-        © {new Date().getFullYear()} StudySentro. A personal learning project.
+        © {new Date().getFullYear()} StudySentro. A personal learning project. ·{' '}
+        <Link to="/privacy">Privacy</Link> · v{APP_VERSION}
       </footer>
     </div>
   )

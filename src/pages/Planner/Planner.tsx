@@ -106,6 +106,22 @@ export default function Planner() {
     )
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
   // Days that get a dot on the calendar (days with pending tasks).
+  // Overdue tasks can be spread over today and the next days, three a day, most important first.
+  const todayIso = iso(new Date())
+  const overdue = tasks
+    .filter((t) => t.status === 'pending' && t.dueDate < todayIso)
+    .sort(
+      (a, b) =>
+        ({ high: 0, medium: 1, low: 2 })[a.priority] - { high: 0, medium: 1, low: 2 }[b.priority],
+    )
+  const rescheduleOverdue = () =>
+    runSafely(() =>
+      overdue.forEach((t, i) => {
+        const d = new Date()
+        d.setDate(d.getDate() + Math.floor(i / 3))
+        taskService.update(uid, t.id, { dueDate: iso(d) })
+      }),
+    )
   const dueDays = new Set(tasks.filter((t) => t.status === 'pending').map((t) => t.dueDate))
   /** Looks up a subject's name from its id. */
   const subjectName = (id: string) => subjects.find((s) => s.id === id)?.name
@@ -150,7 +166,16 @@ export default function Planner() {
           )}
         </Card>
         {/* Right: the task list. The checkbox completes a task; Edit and ✕ change or delete it */}
-        <Card title="Tasks">
+        <Card
+          title="Tasks"
+          action={
+            overdue.length > 0 ? (
+              <Button size="sm" onClick={rescheduleOverdue}>
+                Reschedule {overdue.length} overdue
+              </Button>
+            ) : undefined
+          }
+        >
           {shown.length === 0 ? (
             <EmptyState
               title={tasks.length ? 'No tasks match' : 'No tasks yet'}
@@ -189,6 +214,18 @@ export default function Planner() {
                     {subjectName(t.subjectId) ? ` · ${subjectName(t.subjectId)}` : ''}
                   </div>
                 </div>
+                <input
+                  type="date"
+                  className="input"
+                  style={{ width: 150 }}
+                  title="Move this task to another day"
+                  aria-label={`Move "${t.title}" to another day`}
+                  value={t.dueDate}
+                  onChange={(e) =>
+                    e.target.value &&
+                    runSafely(() => taskService.update(uid, t.id, { dueDate: e.target.value }))
+                  }
+                />
                 <span className={`tag ${t.priority}`}>{t.priority}</span>
                 <Button size="sm" onClick={() => openForm(t)} aria-label={`Edit ${t.title}`}>
                   Edit
