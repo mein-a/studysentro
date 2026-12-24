@@ -55,8 +55,78 @@ export async function readDocument(file: File, onProgress: Progress): Promise<Re
 async function readDocx(file: File, onProgress: Progress): Promise<ReadResult> {
   onProgress('Reading the Word document…', 0.3)
   const mammoth = await import('mammoth')
-  const { value } = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })
+  const buffer = await file.arrayBuffer()
+  try {
+    // HTML keeps the tables, so each table row can become one line with tab-separated cells.
+    const { value: html } = await mammoth.convertToHtml({ arrayBuffer: buffer })
+    const text = htmlToText(html)
+    if (text.trim()) return { text, method: 'docx' }
+  } catch {
+    /* fall back to plain text below */
+  }
+  const { value } = await mammoth.extractRawText({ arrayBuffer: buffer })
   return { text: value, method: 'docx' }
+}
+
+/** Turns mammoth's HTML into text: paragraphs and headings on their own lines, table rows as "a<TAB>b<TAB>c". */
+function htmlToText(html: string): string {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const lines: string[] = []
+  const walk = (node: Element) => {
+    for (const child of Array.from(node.children)) {
+      const tag = child.tagName.toLowerCase()
+      if (tag === 'table') {
+        child.querySelectorAll('tr').forEach((tr) => {
+          const cells = Array.from(tr.querySelectorAll('th,td')).map((c) =>
+            (c.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          )
+          if (cells.some(Boolean)) lines.push(cells.join('\t'))
+        })
+        lines.push('')
+      } else if (tag === 'ul' || tag === 'ol') {
+        child
+          .querySelectorAll('li')
+          .forEach((li) => lines.push('- ' + (li.textContent ?? '').trim()))
+        lines.push('')
+      } else if (/^h[1-6]$/.test(tag) || tag === 'p') {
+        lines.push((child.textContent ?? '').trim(), '')
+      } else walk(child)
+    }
+  }
+  walk(doc.body)
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n')
+}
+
+/** The parts of a pdf.js text item that are used here. */
+type PdfItem = { str?: string; transform?: number[]; width?: number; hasEOL?: boolean }
+
+/**
+ * Builds a page's text from pdf.js pieces using their positions: pieces on the same line are joined with a
+ * space, or with a TAB when there is a wide gap (a table column), and a new line starts when the height changes.
+ * Tabs are what the note table finder looks for.
+ */
+export function pdfPageText(items: PdfItem[]): string {
+  let out = ''
+  let lastY: number | null = null
+  let lastEnd = 0
+  for (const it of items) {
+    if (typeof it.str !== 'string' || !it.transform) continue
+    const x = it.transform[4]
+    const y = it.transform[5]
+    const size = Math.abs(it.transform[3]) || 10
+    if (lastY !== null && Math.abs(y - lastY) > size * 0.5) out += '\n'
+    else if (lastY !== null && it.str.trim()) out += x - lastEnd > size * 1.2 ? '\t' : ' '
+    out += it.str
+    if (it.str.trim()) {
+      lastY = y
+      lastEnd = x + (it.width ?? 0)
+    }
+    if (it.hasEOL) {
+      out += '\n'
+      lastY = null
+    }
+  }
+  return out
 }
 
 /** PDFs: real text first; pages that have none are treated as scans and read with OCR. */
@@ -76,10 +146,7 @@ async function readPdf(file: File, onProgress: Progress): Promise<ReadResult> {
     const page = await pdf.getPage(n)
     const content = await page.getTextContent()
     // Join the text pieces, starting a new line where the PDF says a line ends.
-    let pageText = ''
-    for (const item of content.items) {
-      if ('str' in item) pageText += item.str + (item.hasEOL ? '\n' : ' ')
-    }
+    let pageText = pdfPageText(content.items as PdfItem[])
 
     if (pageText.replace(/\s/g, '').length < 20 && ocrPages < MAX_OCR_PAGES) {
       // No text layer: draw the page to a picture and run OCR on it.

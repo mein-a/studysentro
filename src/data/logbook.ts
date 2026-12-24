@@ -14,6 +14,21 @@ export interface Release {
 
 export const LOGBOOK: Release[] = [
   {
+    version: '1.5.1',
+    date: '2026-12-24',
+    title: 'Tables from PDF and Word files',
+    changes: [
+      {
+        kind: 'fixed',
+        text: 'Tables in imported PDF and Word files now become real tables in your notes instead of flat lines of text, and the table is no longer repeated as plain text.',
+      },
+      {
+        kind: 'fixed',
+        text: 'Tables with an empty corner or last cell keep their columns lined up.',
+      },
+    ],
+  },
+  {
     version: '1.5.0',
     date: '2026-12-24',
     title: 'Log book, email verification and smarter studying',

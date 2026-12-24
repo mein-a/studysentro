@@ -21,7 +21,7 @@ import {
 import { resourceService } from '../../services/resourceService'
 import { subjectService } from '../../services/subjectService'
 import { makeFlashcardSet, type GeneratedCard } from '../../utils/generate'
-import { makeTables } from '../../utils/noteTable'
+import { extractColumnTables, makeTermTable } from '../../utils/noteTable'
 import { makeRuleQuestions, type QuestionDraft } from '../../utils/ruleQuestions'
 import { makeSummary } from '../../utils/noteTools'
 import { MIN_QUIZ_CARDS } from '../../utils/quiz'
@@ -73,9 +73,12 @@ async function runAi(title: string, text: string): Promise<{ ai: AiResult; faile
 
 /** The rule-based note: key points, the text divided into topics, and any tables found. */
 function ruleNotes(text: string, title: string): string {
-  const tables = makeTables(text)
+  // Table rows are taken out of the running text and shown once, as real tables.
+  const { tables: found, rest } = extractColumnTables(text)
+  const terms = makeTermTable(rest)
+  const tables = terms ? [...found, terms] : found
   return (
-    `## Key points\n${makeSummary(text, 6)}\n\n${toTopicMarkdown(text, title)}` +
+    `## Key points\n${makeSummary(rest, 6)}\n\n${toTopicMarkdown(rest, title)}` +
     (tables.length ? `\n\n## Tables\n${tables.join('\n\n')}` : '')
   )
 }
